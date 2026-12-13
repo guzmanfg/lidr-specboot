@@ -51,7 +51,11 @@ This requirement applies to:
 - `openspec-ff-change`
 - `openspec-continue-change`
 
-Before starting any of these workflows, verify the session is using Opus high reasoning. If it is not, **self-correct** by adding `"model": "claude-opus-4-7"` to `.claude/settings.json` (use the `update-config` skill or edit directly), then continue — do not stop and ask the user. Do the same to come back to sonnet medium for any other step.
+Before starting any of these workflows, check that the session is using Opus with high reasoning. If it is not:
+
+1. **Ask the user before changing anything.** Offer to set `"model": "opus"` in `.claude/settings.json`, or let them switch the current session with `/model`. Use the `opus` alias, not a fixed version, so the rule always follows the latest model.
+2. If the user declines, continue with the current model and mention it in the result.
+3. When the planning workflow ends, offer to restore the previous model. Other steps can run on Sonnet with medium reasoning.
 
 ## 6. Symlink Integrity and Multi-Agent Portability
 
