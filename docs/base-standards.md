@@ -73,4 +73,3 @@ Required order:
 4. Re-run verification against the updated artifacts before archiving.
 
 Do not apply direct code-only fixes in this window without updating OpenSpec artifacts.
-

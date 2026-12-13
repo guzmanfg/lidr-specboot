@@ -118,6 +118,8 @@ Generate detailed report with:
 
 **Tools:**
 - JavaScript/TypeScript: `npx knip --reporter json`
+- Go: `go run golang.org/x/tools/cmd/deadcode@latest ./...`
+- Dart/Flutter: `flutter analyze` (reports unused private code, imports and variables)
 - Python: `deadcode . --dry`
 
 **Important:** Always verify tool findings before reporting. Check for:

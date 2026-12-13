@@ -26,8 +26,12 @@ flake8
 pytest
 
 # Go
-go vet ./...
-golint ./...
+golangci-lint run
+go test ./...
+
+# Flutter
+flutter analyze
+flutter test
 ```
 
 Document existing errors/warnings as baseline.

@@ -143,7 +143,7 @@ fi
 
 ## Step 3: Project Setup
 
-Auto-detect and run appropriate setup:
+Auto-detect and run appropriate setup. If the repository holds several applications (for example `backend/`, `frontend/` and `mobile/`), run it in the folder of each one you will work on:
 
 ```bash
 # Node.js
@@ -158,6 +158,9 @@ if [ -f pyproject.toml ]; then poetry install; fi
 
 # Go
 if [ -f go.mod ]; then go mod download; fi
+
+# Flutter
+if [ -f pubspec.yaml ]; then flutter pub get; fi
 ```
 
 ## Step 4: Verify Clean Baseline
@@ -166,7 +169,7 @@ Run tests to ensure workspace starts clean:
 
 ```bash
 # Use project-appropriate command
-npm test / cargo test / pytest / go test ./...
+npm test / cargo test / pytest / go test ./... / flutter test
 ```
 
 **If tests fail:** Report failures, ask whether to proceed or investigate.

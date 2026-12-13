@@ -33,7 +33,7 @@ Do not stop at a feature summary or quick report.
   - Direct ticket id in text (for example: `SCRUM-10`)
   - Feature name
   - Endpoint
-  - Frontend route
+  - Frontend route or mobile screen
 - If missing, infer from current session context and currently active work.
 
 ## Workflow
@@ -45,9 +45,10 @@ Do not stop at a feature summary or quick report.
    - If user text contains a ticket id pattern like `[A-Z]+-[0-9]+`, use it as primary context (example: `show me SCRUM-10`).
    - Otherwise, infer the spec currently being worked on.
 2. Determine modality:
-   - `frontend` when the spec includes UI behavior.
+   - `frontend` when the spec includes web UI behavior.
+   - `mobile` when the spec includes behavior of the Flutter application.
    - `backend-only` when it only defines API behavior.
-   - `mixed` when both exist.
+   - `mixed` when it covers more than one of them. Run every path that applies.
 3. List concrete scenarios to demo from the spec acceptance criteria.
 
 ### Step 1.1 - Anti-report guardrail
@@ -76,6 +77,16 @@ Run this path when modality is `frontend` or `mixed`.
    - Verify visible result matches spec expectations.
 5. Stop on a stable end state and let the user continue manual exploration or close the window.
 6. Keep the browser open unless the user asks to close it.
+
+### Step 2.1 - Mobile demonstration path
+
+Run this path when modality is `mobile`, or `mixed` with mobile behavior.
+
+1. Start the backend if needed, and check `flutter devices`. Start an emulator or simulator if none is running.
+2. Run the app from `mobile/` with `flutter run --dart-define=API_URL=<backend-url>`.
+3. Demonstrate the behavior with device automation tools if they are available. Otherwise, run the `integration_test` that covers the scenario, so the user can watch it on the device.
+4. Show the result of each scenario with a screenshot: `flutter screenshot`.
+5. If no device can be started, report it as the blocker. Do not replace the demo with widget tests.
 
 ### Step 3 - Backend API demonstration path
 
@@ -109,7 +120,7 @@ Always send a final chat message containing:
 
 1. Target spec/change demonstrated.
 2. What was executed:
-   - Frontend flows shown.
+   - Frontend and mobile flows shown.
    - Backend curl commands executed.
 3. Verification result per demonstrated scenario (pass/fail with short note).
 4. Data restore status (if applicable).
@@ -125,6 +136,9 @@ Spec demo completed for: <spec/change>
 
 Frontend walkthrough:
 - <step/result>
+
+Mobile walkthrough:
+- <device + step/result>
 
 Backend API walkthrough:
 - <curl + key response note>

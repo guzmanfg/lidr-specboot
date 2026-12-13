@@ -55,7 +55,12 @@ function main() {
 
   copyRecursive(TEMPLATE_DIR, target);
 
-  for (const name of ['CLAUDE.md', 'AGENTS.md', 'codex.md', 'GEMINI.md']) {
+  const instructionFiles = ['CLAUDE.md', 'AGENTS.md', 'codex.md', 'GEMINI.md'];
+  const ownInstructionFiles = instructionFiles.filter((name) => {
+    const file = path.join(target, name);
+    return pathExists(file) && !fs.lstatSync(file).isSymbolicLink();
+  });
+  for (const name of instructionFiles) {
     createSymlink(name, 'docs/base-standards.md');
   }
 
@@ -80,6 +85,11 @@ function main() {
   if (stats.errors.length) {
     console.log(`\n  Errors (${stats.errors.length}):`);
     for (const e of stats.errors) console.log(`    ! ${e}`);
+  }
+
+  if (ownInstructionFiles.length) {
+    console.log(`\n  Your own ${ownInstructionFiles.join(', ')} was kept.`);
+    console.log('  Agents will not load the standards until it refers to docs/base-standards.md.');
   }
 
   console.log('\n  Next steps:');
