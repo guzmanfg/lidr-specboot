@@ -6,6 +6,8 @@ Boot OpenSpec's Spec-Driven in any project and give superpowers to any coding ag
 
 This repository contains a comprehensive set of development rules, standards, and AI agent configurations designed to work seamlessly with multiple AI coding copilots. The setup is portable and can be imported into any project to provide consistent, high-quality AI-assisted development.
 
+This version targets **Go** (backend), **React** (web) and **Flutter** (mobile), deployed as containers on **Kubernetes**. The `main` branch keeps the original Node.js and Express stack.
+
 It's highly recommended to be used along with Spec-Driven Development frameworks like [OpenSpec](https://github.com/Fission-AI/OpenSpec)
 
 ## 📁 Repository Structure
@@ -78,26 +80,19 @@ openspec init
 
 ### 2) Import Into Your Project
 
-Copy this repository into your project first, so the `docs/` and `ai-specs/` paths already exist when you configure OpenSpec:
+Install it first, so the `docs/` and `ai-specs/` paths already exist when you configure OpenSpec:
 
 ```bash
-# Clone or copy this repository into your project (`-n`: do not overwrite existing files so you keep project's original README)
-cp -rn lidr-specboot/* your-project/
+# Download this version of the template
+git clone --depth 1 --branch go-react-flutter-v1 https://github.com/guzmanfg/lidr-specboot.git specboot
+
+# Install it into your project
+node specboot/packages/specboot/bin/init.js your-project
 ```
 
-Alternative for step 2 (Claude Code users):
+This copies the files into your project and creates the symlinks for each coding agent. It never overwrites existing files, so you keep your project's README and it is safe to run again.
 
-- You can alternatively install the Claude plugin and use it as the coding agent for this import step.
-- This only changes **how** you install Specboot. It does **not** install OpenSpec, does **not** update OpenSpec config, and does **not** customize `docs/`.
-
-Quick install:
-
-```bash
-npx @lidr/lidr-specboot
-```
-
-This copies all files into your project and recreates the symlink structure automatically. Safe to re-run: existing files are never overwritten.
-
+Do not use `npx @lidr/lidr-specboot` for this stack: it installs the original template, for Node.js and Express.
 
 ### 3) Customize `docs/` for Your Project (Mandatory)
 
