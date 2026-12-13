@@ -164,7 +164,6 @@ const _statusByApiValue = {
   'Contratado': PositionStatus.hired,
   'Cerrado': PositionStatus.closed,
   'Borrador': PositionStatus.draft,
-  'Draft': PositionStatus.draft, // Database default, see data-model.md
 };
 
 class PositionApi {

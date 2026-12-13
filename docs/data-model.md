@@ -163,7 +163,7 @@ Represents job positions available for application.
 - `interviewFlowId`: Foreign key referencing the InterviewFlow (required)
 - `title`: Job title (required, max 100 characters)
 - `description`: Brief description of the position (required)
-- `status`: Current status of the position (default: "Draft", valid values: Open, Contratado, Cerrado, Borrador)
+- `status`: Current status of the position (default: Borrador, valid values: Open, Contratado, Cerrado, Borrador)
 - `isVisible`: Boolean indicating if the position is publicly visible (default: false)
 - `location`: Job location (required)
 - `jobDescription`: Detailed job description (required)

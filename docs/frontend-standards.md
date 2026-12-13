@@ -203,8 +203,7 @@ const STATUS_BY_API_VALUE = new Map<string, PositionStatus>([
     ['Open', 'open'],
     ['Contratado', 'hired'],
     ['Cerrado', 'closed'],
-    ['Borrador', 'draft'],
-    ['Draft', 'draft'] // Database default, see data-model.md
+    ['Borrador', 'draft']
 ]);
 
 const toPosition = (dto: PositionDto): Position => {

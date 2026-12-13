@@ -625,7 +625,8 @@ components:
         status:
           type: string
           description: Position status
-          default: "Draft"
+          enum: [Open, Contratado, Cerrado, Borrador]
+          default: Borrador
         isVisible:
           type: boolean
           description: Whether position is visible to candidates
