@@ -15,14 +15,15 @@ It's highly recommended to be used along with Spec-Driven Development frameworks
 ├── docs/                        # Development standards and specifications
 │   ├── base-standards.md        # Core development rules (single source of truth)
 │   ├── backend-standards.md
-│   ├── client-architecture.md   # Layers and rules shared by all clients
+│   ├── client-architecture.md   # Layers and rules shared by web and mobile
 │   ├── frontend-standards.md    # React web application
+│   ├── flutter-standards.md     # Flutter mobile application
 │   ├── documentation-standards.md
 │   ├── api-spec.yml             # OpenAPI specification
 │   ├── data-model.md            # Database and domain models
 │   ├── development_guide.md
 ├── ai-specs/
-│   ├── agents/                  # Agent role definitions (backend, frontend, analyst, etc.)
+│   ├── agents/                  # Agent role definitions (backend, frontend, flutter, analyst, etc.)
 │   └── skills/                  # Reusable skill prompts/workflows
 │
 ├── AGENTS.md                    # Generic agent configuration
@@ -115,9 +116,9 @@ Update my openspec config.yml context to reference this repository's docs and ai
 
 Requirements:
 - Use docs/base-standards.md as the single source of truth.
-- Include docs/backend-standards.md, docs/client-architecture.md, docs/frontend-standards.md, docs/documentation-standards.md.
+- Include docs/backend-standards.md, docs/client-architecture.md, docs/frontend-standards.md, docs/flutter-standards.md, docs/documentation-standards.md.
 - Include docs/api-spec.yml and docs/data-model.md.
-- Tell the agent to adopt ai-specs/agents/backend-developer.md for backend work and ai-specs/agents/frontend-developer.md for web frontend work.
+- Tell the agent to adopt ai-specs/agents/backend-developer.md for backend work, ai-specs/agents/frontend-developer.md for web frontend work, and ai-specs/agents/flutter-developer.md for mobile work.
 - Mention ai-specs/skills as workflow guidance.
 - Keep all paths relative to the project root.
 ```
@@ -135,12 +136,13 @@ context: |
   Project specs (single source of truth): All artifact creation and implementation MUST follow the project's technical context in ai-specs/. Read and apply these when creating or implementing:
   - docs/base-standards.md — core principles, TDD, language standards, links to backend/frontend/docs standards
   - docs/backend-standards.md — API, database, testing, security (backend changes)
-  - docs/client-architecture.md — layers and complexity rules (client changes)
+  - docs/client-architecture.md — layers and complexity rules (web and mobile changes)
   - docs/frontend-standards.md — React, UI/UX (web frontend changes)
+  - docs/flutter-standards.md — Flutter, Riverpod (mobile changes)
   - docs/api-spec.yml — API contracts and endpoint definitions
   - docs/data-model.md — domain and data model
   - docs/documentation-standards.md — docs structure and maintenance
-  For implementation: adopt the relevant agent from ai-specs/agents/ (e.g. backend-developer.md for backend, frontend-developer.md for web frontend). Use ai-specs/skills/ for workflow guidance when applicable.
+  For implementation: adopt the relevant agent from ai-specs/agents/ (e.g. backend-developer.md for backend, frontend-developer.md for web frontend, flutter-developer.md for mobile). Use ai-specs/skills/ for workflow guidance when applicable.
 
 # Per-artifact rules (optional)
 # Add custom rules for specific artifacts.
@@ -150,6 +152,7 @@ rules:
     - Before creating any artifact, read and apply docs/base-standards.md
     - For backend-related artifacts, read docs/backend-standards.md and adopt guidelines from ai-specs/agents/backend-developer.md
     - For web frontend artifacts, read docs/client-architecture.md and docs/frontend-standards.md, and adopt guidelines from ai-specs/agents/frontend-developer.md
+    - For mobile artifacts, read docs/client-architecture.md and docs/flutter-standards.md, and adopt guidelines from ai-specs/agents/flutter-developer.md
     - Use docs/api-spec.yml and docs/data-model.md for API and data consistency in specs and tasks
 ```
 
@@ -250,12 +253,17 @@ All development follows principles defined in `docs/base-standards.md`:
   - Testing requirements
 - **Client Architecture**: `docs/client-architecture.md`
   - Pragmatic hexagonal architecture (domain, data, UI)
-  - Shared by all client applications
+  - Shared by the web and mobile applications
 - **Frontend Standards**: `docs/frontend-standards.md`
   - React component patterns
   - UI/UX guidelines
   - State management
   - Component testing
+- **Flutter Standards**: `docs/flutter-standards.md`
+  - Widget patterns
+  - Riverpod state management
+  - Navigation and platform guidelines
+  - Widget and integration testing
 - **Documentation Standards**: `docs/documentation-standards.md`
   - Technical documentation structure
   - API documentation (OpenAPI)

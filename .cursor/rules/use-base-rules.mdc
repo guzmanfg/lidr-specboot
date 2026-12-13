@@ -22,8 +22,9 @@ All AI agents working on this project must follow the comprehensive development 
 - **Language Standards**: English-only requirement for all technical artifacts
 - **Specific Standards**: Links to detailed standards for:
   - Backend development (API, database patterns, testing, security)
-  - Client architecture (layers and complexity rules shared by all clients)
+  - Client architecture (layers and complexity rules shared by web and mobile)
   - Frontend development (React components, UI/UX guidelines)
+  - Mobile development (Flutter widgets, Riverpod state)
   - Documentation (structure, formatting, maintenance)
 
 ## Compliance
@@ -33,6 +34,6 @@ Before starting any development work, agents must:
 2. Follow the TDD process and core principles defined there
 3. Use the specified tools, testing frameworks, and standards
 4. Maintain the required code quality and type safety standards
-5. Refer to specific standards documents (backend, client architecture, frontend, documentation) for detailed guidelines
+5. Refer to specific standards documents (backend, client architecture, frontend, Flutter, documentation) for detailed guidelines
 
 **Remember**: `base-standards.md` is the complete development rulebook for this project.

@@ -28,8 +28,9 @@ alwaysApply: true
 For detailed standards and guidelines specific to different areas of the project, refer to:
 
 - [Backend Standards](./backend-standards.md) - API development, database patterns, testing, security and backend best practices
-- [Client Architecture](./client-architecture.md) - Layers, allowed imports, and complexity rules shared by all client applications
+- [Client Architecture](./client-architecture.md) - Layers, allowed imports, and complexity rules shared by the web and mobile applications
 - [Frontend Standards](./frontend-standards.md) - React web application: components, hooks, UI/UX guidelines, and testing
+- [Flutter Standards](./flutter-standards.md) - Flutter mobile application: widgets, Riverpod state, navigation, and testing
 - [Documentation Standards](./documentation-standards.md) - Technical documentation structure, formatting, and maintenance guidelines, including AI standards like this document
 - [OpenSpec Tasks Mandatory Steps](./openspec-tasks-mandatory-steps.md) - Required checklist and execution rules when creating or updating OpenSpec `tasks.md` files
 

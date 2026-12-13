@@ -1,6 +1,6 @@
 ---
-description: Architecture shared by all client applications, including layers, allowed imports, the complexity ladder and guardrails
-globs: ["frontend/src/**/*.{js,jsx,ts,tsx}"]
+description: Architecture shared by all client applications (React web and Flutter mobile), including layers, allowed imports, the complexity ladder and guardrails
+globs: ["frontend/src/**/*.{js,jsx,ts,tsx}", "mobile/**/*.dart"]
 alwaysApply: true
 ---
 
@@ -9,6 +9,7 @@ alwaysApply: true
 This document defines the architecture rules shared by every client application. The stack-specific documents explain how to apply them, with examples:
 
 - [Frontend Standards](./frontend-standards.md) - React web application (`frontend/`)
+- [Flutter Standards](./flutter-standards.md) - Flutter mobile application (`mobile/`)
 
 Change a shared rule here, not in the stack-specific documents.
 

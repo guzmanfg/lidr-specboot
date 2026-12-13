@@ -1,0 +1,1 @@
+../../ai-specs/agents/flutter-developer.md

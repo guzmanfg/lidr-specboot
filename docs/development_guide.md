@@ -10,6 +10,7 @@ Ensure you have the following installed:
 - **Node.js** (v16 or higher)
 - **npm** (v8 or higher)
 - **Docker** and **Docker Compose**
+- **Flutter** (3.50 or higher), with Android Studio and/or Xcode, only for the mobile application
 - **Git**
 
 ### 1. Clone the Repository
@@ -119,6 +120,25 @@ npm run cypress:open
 npm run cypress:run
 ```
 
+### 7. Mobile Setup
+
+```bash
+# Navigate to mobile directory (from project root)
+cd mobile
+
+# Check the Flutter installation
+flutter doctor
+
+# Install dependencies
+flutter pub get
+
+# Run on an Android emulator
+flutter run --dart-define=API_URL=http://10.0.2.2:3000
+
+# Run on an iOS simulator
+flutter run --dart-define=API_URL=http://localhost:3000
+```
+
 ## 🧪 Testing
 
 ### Backend Testing
@@ -151,3 +171,17 @@ npm run cypress:run
 npm run cypress:open
 ```
 
+### Mobile Testing
+
+```bash
+cd mobile
+
+# Run static analysis
+flutter analyze
+
+# Run unit, widget and layer boundary tests
+flutter test
+
+# Run E2E tests (needs a running backend and an emulator, simulator or device)
+flutter test integration_test --dart-define=API_URL=http://10.0.2.2:3000
+```

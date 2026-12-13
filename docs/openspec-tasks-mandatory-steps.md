@@ -10,7 +10,7 @@ When creating or updating `tasks.md` artifacts in OpenSpec changes, you MUST:
 ## 1. Read openspec/config.yaml First
 
 **BEFORE** creating or updating any `tasks.md` file, you MUST read `openspec/config.yaml` to understand:
-- Backend and frontend-specific mandatory steps
+- Backend, web frontend and mobile-specific mandatory steps
 - Branch naming conventions
 - Task structure requirements
 - Testing and documentation requirements
@@ -28,7 +28,7 @@ All implementation tasks MUST include these steps in the correct order:
 - **Step N**: Review and Update Existing Unit Tests (MANDATORY)
 - **Step N+1**: Run Unit Tests and Verify Database State (MANDATORY)
 - **Step N+2**: Manual Endpoint Testing with curl (MANDATORY) - **AGENT MUST EXECUTE**
-- **Step N+3**: E2E Testing with Playwright MCP (MANDATORY if applicable) - **AGENT MUST EXECUTE**
+- **Step N+3**: E2E Testing (MANDATORY if applicable) - **AGENT MUST EXECUTE**. Use Playwright MCP for web changes and `integration_test` for mobile changes; include both when a change affects both
 - **Step N+4**: Update Technical Documentation (MANDATORY)
 
 ## 3. Manual Testing Requirements - CRITICAL: Agent Must Execute
@@ -171,13 +171,13 @@ All implementation tasks MUST include these steps in the correct order:
 - Do not skip manual testing even if unit tests pass
 - **Task completion in tasks.md can only be marked after successful execution of all curl tests**
 
-### Step N+3: E2E Testing with Playwright MCP (MANDATORY if applicable)
+### Step N+3 (Web): E2E Testing with Playwright MCP (MANDATORY if applicable)
 
 **Agent Responsibility**: The coding agent MUST execute all E2E tests using Playwright MCP tools. This is NOT optional and cannot be delegated to the user.
 
 **When This Applies**:
-- Frontend changes that affect user workflows
-- Integration between frontend and backend endpoints
+- Web frontend changes that affect user workflows
+- Integration between the web frontend and backend endpoints
 - User-facing features that require browser interaction
 
 **Implementation Steps** (Agent must perform):
@@ -230,6 +230,28 @@ All implementation tasks MUST include these steps in the correct order:
 - Document test scenarios and outcomes in a report in the spec folder with proper naming
 - **Task completion in tasks.md can only be marked after successful execution of all E2E tests**
 
+### Step N+3 (Mobile): E2E Testing with integration_test (MANDATORY if applicable)
+
+**Agent Responsibility**: The coding agent MUST run the tests itself on an emulator, simulator or device. This is NOT optional and cannot be delegated to the user.
+
+**When This Applies**:
+- Flutter changes that affect user workflows
+- Integration between the mobile application and backend endpoints
+
+**Implementation Steps** (Agent must perform):
+1. **Prepare Test Environment**:
+   - Ensure the backend server is running (start if needed) and the database is in a known state
+   - Run `flutter devices` and start an emulator or simulator if none is available
+2. **Write or Update the Tests**: Cover the complete user workflow and its error scenarios in `mobile/integration_test/`
+3. **Run the Tests**: `flutter test integration_test --dart-define=API_URL=<backend-url>`
+4. **Verify Data Persistence**: Check that the database state matches what the application shows
+5. **Restore Test Environment**: Remove test data and stop the emulator or simulator the agent started
+6. **Mark Task as Completed**: Only after the tests pass and the environment is restored. Document the device, the scenarios and the outcomes in a report in the spec folder
+
+**Notes**:
+- Run on both Android and iOS when the change has platform-specific behavior. iOS requires macOS
+- If no device can be started, report it as a blocker and leave the task open. Do not mark it as completed and do not replace it with widget tests
+
 ## 4. Verification Checklist
 
 Before finalizing any `tasks.md` file, verify:
@@ -241,7 +263,7 @@ Before finalizing any `tasks.md` file, verify:
 - [ ] Step N+1 includes report path and naming convention in `specs/<change-name>/reports/`
 - [ ] Manual testing steps explicitly state "AGENT MUST EXECUTE"
 - [ ] Tasks include database state restoration steps
-- [ ] E2E testing step is included if frontend changes are involved
+- [ ] E2E testing step is included if web frontend or mobile changes are involved, using the tool for each platform
 
 ## 5. When This Applies
 
@@ -293,6 +315,14 @@ This rule applies when:
 - [ ] 11.6 Restore test environment and database state
 - [ ] 11.7 Document test scenarios and outcomes
 
+## 12. Mobile: E2E Testing with integration_test (MANDATORY if applicable - AGENT MUST EXECUTE)
+- [ ] 12.1 Ensure the backend server and an emulator, simulator or device are running
+- [ ] 12.2 Write or update the tests for the complete user workflow and error scenarios
+- [ ] 12.3 Run `flutter test integration_test` and verify the results
+- [ ] 12.4 Verify data persistence
+- [ ] 12.5 Restore test environment and database state
+- [ ] 12.6 Document device, test scenarios and outcomes
+
 ## 16. Update Technical Documentation (MANDATORY)
 ...
 ```
@@ -304,7 +334,7 @@ This rule applies when:
 1. **Execute All Manual Tests**: Never ask the user to run curl commands or E2E tests. The agent must:
    - Start servers if needed (backend, frontend)
    - Execute all curl commands for endpoint testing
-   - Execute all E2E tests using Playwright MCP tools
+   - Execute all E2E tests, using Playwright MCP tools for web and `integration_test` for mobile
    - Verify all responses and outcomes
    - Restore database state after tests
 

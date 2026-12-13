@@ -28,8 +28,9 @@ alwaysApply: true
 For detailed standards and guidelines specific to different areas of the project, refer to:
 
 - [Backend Standards](./backend-standards.md) - API development, database patterns, testing, security and backend best practices
-- [Client Architecture](./client-architecture.md) - Layers, allowed imports, and complexity rules shared by all client applications
+- [Client Architecture](./client-architecture.md) - Layers, allowed imports, and complexity rules shared by the web and mobile applications
 - [Frontend Standards](./frontend-standards.md) - React web application: components, hooks, UI/UX guidelines, and testing
+- [Flutter Standards](./flutter-standards.md) - Flutter mobile application: widgets, Riverpod state, navigation, and testing
 - [Documentation Standards](./documentation-standards.md) - Technical documentation structure, formatting, and maintenance guidelines, including AI standards like this document
 
 ## 4. Project Skills
@@ -64,7 +65,7 @@ For backend changes, ensure the checklist includes these mandatory steps in orde
 2. **Review and update existing unit tests (MANDATORY)**
 3. **Run unit tests and verify database state (MANDATORY)**
 4. **Manual endpoint testing with curl (MANDATORY - AGENT MUST EXECUTE)**
-5. **E2E testing with Playwright MCP when applicable (MANDATORY - AGENT MUST EXECUTE)**
+5. **E2E testing when applicable, with Playwright MCP for web and `integration_test` for mobile (MANDATORY - AGENT MUST EXECUTE)**
 6. **Update technical documentation (MANDATORY)**
 
 ### 6.3 Manual testing execution is agent responsibility
@@ -84,10 +85,11 @@ Execute and verify:
 
 Document commands, responses, and restoration actions.
 
-### 6.5 Mandatory Playwright E2E coverage (when applicable)
+### 6.5 Mandatory E2E coverage (when applicable)
 
-For frontend workflows or frontend/backend integration changes:
-- Run E2E flows with Playwright MCP tools
+For web or mobile workflows, or their integration with the backend:
+- Web: run E2E flows with Playwright MCP tools
+- Mobile: run `flutter test integration_test` on an emulator, simulator or device; if none is available, report it as a blocker and leave the task open
 - Validate success and error paths
 - Verify data persistence and consistency
 - Clean test data and restore environment state
@@ -100,7 +102,7 @@ For frontend workflows or frontend/backend integration changes:
 - Branch name matches backend convention
 - Manual testing tasks explicitly state "AGENT MUST EXECUTE"
 - Database restoration steps are included for mutating operations
-- E2E step is present when frontend workflow impact exists
+- E2E step is present when web or mobile workflow impact exists
 
 ### 6.7 Mandatory artifact updates for change requests between `/apply` and `/archive`
 
