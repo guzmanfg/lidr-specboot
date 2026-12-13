@@ -7,8 +7,8 @@ This guide provides step-by-step instructions for setting up the development env
 ### Prerequisites
 
 Ensure you have the following installed:
-- **Node.js** (v16 or higher)
-- **npm** (v8 or higher)
+- **Go** (1.27 or higher) and **Make**, for the backend
+- **Node.js** (v16 or higher) and **npm** (v8 or higher), for the web frontend
 - **Docker** and **Docker Compose**
 - **Flutter** (3.50 or higher), with Android Studio and/or Xcode, only for the mobile application
 - **Git**
@@ -35,10 +35,9 @@ DB_NAME=LTIdb
 
 # Application Configuration
 PORT=3000
-NODE_ENV=development
 
-# Prisma Database URL
-DATABASE_URL="postgresql://LTIdbUser:D1ymf8wyQEGthFR1E9xhCq@localhost:5432/LTIdb"
+# Do not quote this value: Make would keep the quotes
+DATABASE_URL=postgresql://LTIdbUser:D1ymf8wyQEGthFR1E9xhCq@localhost:5432/LTIdb?sslmode=disable&pool_max_conns=10
 ```
 
 **Frontend Environment** (`frontend/.env`):
@@ -72,19 +71,13 @@ The PostgreSQL database will be available at:
 cd backend
 
 # Install dependencies
-npm install
-
-# Generate Prisma client
-npm run prisma:generate
+go mod download
 
 # Run database migrations
-npx prisma migrate deploy
+make migrate
 
-# (Optional) Seed the database with sample data
-npx prisma db seed
-
-# Start the development server
-npm run dev
+# Start the API
+make run
 ```
 
 The backend API will be available at `http://localhost:3000`
@@ -146,14 +139,17 @@ flutter run --dart-define=API_URL=http://localhost:3000
 ```bash
 cd backend
 
-# Run all tests
-npm test
+# Run all tests (needs Docker, which starts a temporary PostgreSQL)
+make test
 
-# Run tests in watch mode
-npm run test:watch
+# Run only the tests that do not need Docker
+make test-short
 
 # Run tests with coverage
-npm run test:coverage
+go test -cover ./...
+
+# Run every check that CI runs: lint, tests, generated code and migrations
+make check
 ```
 
 ### Frontend Testing

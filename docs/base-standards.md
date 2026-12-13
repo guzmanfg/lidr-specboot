@@ -27,7 +27,9 @@ alwaysApply: true
 
 For detailed standards and guidelines specific to different areas of the project, refer to:
 
-- [Backend Standards](./backend-standards.md) - API development, database patterns, testing, security and backend best practices
+- [Backend Standards](./backend-standards.md) - Go backend: architecture, use cases, API, error handling, security, and testing
+- [Database Standards](./database-standards.md) - Migrations, sqlc, query building, transactions, and performance
+- [Deployment Standards](./deployment-standards.md) - Container image and Kubernetes
 - [Client Architecture](./client-architecture.md) - Layers, allowed imports, and complexity rules shared by the web and mobile applications
 - [Frontend Standards](./frontend-standards.md) - React web application: components, hooks, UI/UX guidelines, and testing
 - [Flutter Standards](./flutter-standards.md) - Flutter mobile application: widgets, Riverpod state, navigation, and testing

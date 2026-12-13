@@ -14,7 +14,9 @@ It's highly recommended to be used along with Spec-Driven Development frameworks
 .
 ├── docs/                        # Development standards and specifications
 │   ├── base-standards.md        # Core development rules (single source of truth)
-│   ├── backend-standards.md
+│   ├── backend-standards.md     # Go backend
+│   ├── database-standards.md    # Migrations, sqlc, transactions
+│   ├── deployment-standards.md  # Containers and Kubernetes
 │   ├── client-architecture.md   # Layers and rules shared by web and mobile
 │   ├── frontend-standards.md    # React web application
 │   ├── flutter-standards.md     # Flutter mobile application
@@ -116,7 +118,7 @@ Update my openspec config.yml context to reference this repository's docs and ai
 
 Requirements:
 - Use docs/base-standards.md as the single source of truth.
-- Include docs/backend-standards.md, docs/client-architecture.md, docs/frontend-standards.md, docs/flutter-standards.md, docs/documentation-standards.md.
+- Include docs/backend-standards.md, docs/database-standards.md, docs/deployment-standards.md, docs/client-architecture.md, docs/frontend-standards.md, docs/flutter-standards.md, docs/documentation-standards.md.
 - Include docs/api-spec.yml and docs/data-model.md.
 - Tell the agent to adopt ai-specs/agents/backend-developer.md for backend work, ai-specs/agents/frontend-developer.md for web frontend work, and ai-specs/agents/flutter-developer.md for mobile work.
 - Mention ai-specs/skills as workflow guidance.
@@ -127,15 +129,17 @@ Example (`config.yml`):
 
 ```yml
 context: |
-  Tech stack: TypeScript, Node.js, Express, Prisma, Domain-Driven Design (DDD)
-  Architecture: Clean Architecture with Domain, Application, and Presentation layers
+  Tech stack: Go, PostgreSQL, sqlc (backend); React, TypeScript (web); Flutter, Riverpod (mobile); Docker, Kubernetes
+  Architecture: Pragmatic hexagonal architecture and Domain-Driven Design (DDD), organized by feature
   We use conventional commits
   Domain: LTI (Leadership. Technology. Impact) ATS platform
   All code, comments, documentation, and technical artifacts must be in English
 
   Project specs (single source of truth): All artifact creation and implementation MUST follow the project's technical context in ai-specs/. Read and apply these when creating or implementing:
   - docs/base-standards.md — core principles, TDD, language standards, links to backend/frontend/docs standards
-  - docs/backend-standards.md — API, database, testing, security (backend changes)
+  - docs/backend-standards.md — Go, API, testing, security (backend changes)
+  - docs/database-standards.md — migrations, sqlc, query builder, transactions (database changes)
+  - docs/deployment-standards.md — container image and Kubernetes (deployment changes)
   - docs/client-architecture.md — layers and complexity rules (web and mobile changes)
   - docs/frontend-standards.md — React, UI/UX (web frontend changes)
   - docs/flutter-standards.md — Flutter, Riverpod (mobile changes)
@@ -150,7 +154,7 @@ rules:
   # Global: apply ai-specs when creating any artifact
   _global:
     - Before creating any artifact, read and apply docs/base-standards.md
-    - For backend-related artifacts, read docs/backend-standards.md and adopt guidelines from ai-specs/agents/backend-developer.md
+    - For backend-related artifacts, read docs/backend-standards.md, plus docs/database-standards.md or docs/deployment-standards.md when they apply, and adopt guidelines from ai-specs/agents/backend-developer.md
     - For web frontend artifacts, read docs/client-architecture.md and docs/frontend-standards.md, and adopt guidelines from ai-specs/agents/frontend-developer.md
     - For mobile artifacts, read docs/client-architecture.md and docs/flutter-standards.md, and adopt guidelines from ai-specs/agents/flutter-developer.md
     - Use docs/api-spec.yml and docs/data-model.md for API and data consistency in specs and tasks
@@ -238,7 +242,7 @@ All development follows principles defined in `docs/base-standards.md`:
 
 1. **Small Tasks, One at a Time**: Baby steps, never skip ahead
 2. **Test-Driven Development (TDD)**: Write failing tests first
-3. **Type Safety**: Fully typed code (TypeScript)
+3. **Type Safety**: Fully typed code (Go, TypeScript, Dart)
 4. **Clear Naming**: Descriptive variables and functions
 5. **English Only**: All code, comments, documentation, and messages in English
 6. **90%+ Test Coverage**: Comprehensive testing across all layers
@@ -247,10 +251,17 @@ All development follows principles defined in `docs/base-standards.md`:
 ### Specific Standards
 
 - **Backend Standards**: `docs/backend-standards.md`
+  - Pragmatic hexagonal architecture in Go
   - API development patterns
-  - Database best practices
   - Security guidelines
   - Testing requirements
+- **Database Standards**: `docs/database-standards.md`
+  - Migrations without downtime
+  - sqlc and query builder
+  - Transactions and connection pooling
+- **Deployment Standards**: `docs/deployment-standards.md`
+  - Container image
+  - Kubernetes manifests and release order
 - **Client Architecture**: `docs/client-architecture.md`
   - Pragmatic hexagonal architecture (domain, data, UI)
   - Shared by the web and mobile applications

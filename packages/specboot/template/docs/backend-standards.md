@@ -1,6 +1,6 @@
 ---
-description: Backend development standards, best practices, and conventions for the LTI Node.js/TypeScript/Express application including Domain-Driven Design, SOLID principles, architecture patterns, API design, and testing practices
-globs: ["backend/src/**/*.ts", "backend/prisma/**/*.{prisma,ts}", "backend/jest.config.js", "backend/tsconfig.json", "backend/serverless.yml", "backend/package.json"]
+description: Backend development standards, best practices, and conventions for the LTI Go application including pragmatic hexagonal architecture, use cases, HTTP API, error handling, security, and testing practices
+globs: ["backend/**/*.go", "backend/go.mod", "backend/Makefile", "backend/.golangci.yml"]
 alwaysApply: true
 ---
 
@@ -10,1219 +10,1015 @@ alwaysApply: true
 
 - [Overview](#overview)
 - [Technology Stack](#technology-stack)
-  - [Core Technologies](#core-technologies)
-  - [Database & ORM](#database--orm)
-  - [Testing Framework](#testing-framework)
-  - [Development Tools](#development-tools)
-- [Architecture Overview](#architecture-overview)
-  - [Domain-Driven Design (DDD)](#domain-driven-design-ddd)
-  - [Layered Architecture](#layered-architecture)
-  - [Project Structure](#project-structure)
-- [Domain-Driven Design Principles](#domain-driven-design-principles)
-  - [Entities](#entities)
-  - [Value Objects](#value-objects)
-  - [Aggregates](#aggregates)
-  - [Repositories](#repositories)
-  - [Domain Services](#domain-services)
-  - [Additional Recommendations](#additional-recommendations)
-- [SOLID and DRY Principles](#solid-and-dry-principles)
-  - [Single Responsibility Principle (SRP)](#single-responsibility-principle-srp)
-  - [Open/Closed Principle (OCP)](#openclosed-principle-ocp)
-  - [Liskov Substitution Principle (LSP)](#liskov-substitution-principle-lsp)
-  - [Interface Segregation Principle (ISP)](#interface-segregation-principle-isp)
-  - [Dependency Inversion Principle (DIP)](#dependency-inversion-principle-dip)
-  - [DRY (Don't Repeat Yourself)](#dry-dont-repeat-yourself)
+- [Project Structure](#project-structure)
+- [Architecture: Pragmatic Hexagonal & DDD](#architecture-pragmatic-hexagonal--ddd)
+  - [Layers and Dependency Rule](#layers-and-dependency-rule)
+  - [Domain](#domain)
+  - [Use Cases and Ports](#use-cases-and-ports)
+  - [HTTP Adapter](#http-adapter)
+  - [Composition Root](#composition-root)
+  - [Guardrails](#guardrails)
 - [Coding Standards](#coding-standards)
-  - [Language and Naming Conventions](#language-and-naming-conventions)
-  - [TypeScript Usage](#typescript-usage)
+  - [Naming Conventions](#naming-conventions)
   - [Error Handling](#error-handling)
-  - [Validation Patterns](#validation-patterns)
-  - [Logging Standards](#logging-standards)
+  - [Context and Concurrency](#context-and-concurrency)
+  - [Logging](#logging)
 - [API Design Standards](#api-design-standards)
-  - [REST Endpoints](#rest-endpoints)
-  - [Request/Response Patterns](#requestresponse-patterns)
-  - [Error Response Format](#error-response-format)
-  - [CORS Configuration](#cors-configuration)
-- [Database Patterns](#database-patterns)
-  - [Prisma Schema](#prisma-schema)
-  - [Migrations](#migrations)
-  - [Repository Pattern](#repository-pattern)
+- [Security](#security)
 - [Testing Standards](#testing-standards)
-  - [Unit Testing](#unit-testing)
-  - [Integration Testing](#integration-testing)
-  - [Test Coverage Requirements](#test-coverage-requirements)
-  - [Mocking Standards](#mocking-standards)
-- [Performance Best Practices](#performance-best-practices)
-  - [Database Query Optimization](#database-query-optimization)
-  - [Async/Await Patterns](#asyncawait-patterns)
-  - [Error Handling Performance](#error-handling-performance)
-- [Security Best Practices](#security-best-practices)
-  - [Input Validation](#input-validation)
-  - [Environment Variables](#environment-variables)
-  - [Dependency Injection](#dependency-injection)
+  - [Testing by Layer](#testing-by-layer)
+  - [Test Conventions](#test-conventions)
+  - [Layer Boundary Test](#layer-boundary-test)
+- [Configuration Standards](#configuration-standards)
 - [Development Workflow](#development-workflow)
-  - [Git Workflow](#git-workflow)
-  - [Development Scripts](#development-scripts)
-  - [Code Quality](#code-quality)
-- [Serverless Deployment](#serverless-deployment)
-  - [AWS Lambda Configuration](#aws-lambda-configuration)
-  - [Serverless Framework](#serverless-framework)
 
 ---
 
 ## Overview
 
-This document outlines the best practices, conventions, and standards used in the LTI backend application. The backend follows Domain-Driven Design (DDD) principles and implements a layered architecture to ensure code consistency, maintainability, and scalability.
+This document defines how to build the LTI backend, a Go HTTP API in the `backend/` folder. Two companion documents complete it:
+
+- [Database Standards](./database-standards.md) - migrations, sqlc, query building, transactions and connection pooling
+- [Deployment Standards](./deployment-standards.md) - container image and Kubernetes
 
 ## Technology Stack
 
-### Core Technologies
-- **Node.js**: Runtime environment
-- **TypeScript**: Type-safe development with strict mode
-- **Express.js**: Web application framework
-- **Prisma**: Modern ORM for database access
+- **Go 1.27**: language and toolchain
+- **net/http**: routing and server. The standard router supports methods and path parameters, so do not add a web framework
+- **PostgreSQL** with **pgx 5**: database and driver
+- **sqlc**: typed Go code generated from SQL
+- **go-sqlbuilder**: queries whose shape changes at runtime
+- **goose 3**: SQL migrations
+- **log/slog**: structured logging
+- **testing** and **testcontainers-go**: tests, with a real PostgreSQL for database code
+- **golangci-lint 2**: linting and formatting
 
-### Database & ORM
-- **PostgreSQL**: Relational database (Docker container)
-- **Prisma Client**: Type-safe database client
-- **Prisma Migrate**: Database migration tool
+Prefer the standard library. Add a dependency only when it saves significant work, and not for assertions, mocking or dependency injection.
 
-### Testing Framework
-- **Jest**: Testing framework with TypeScript support
-- **Coverage Threshold**: 90% for branches, functions, lines, and statements
-- **Test Location**: `__tests__` directories and `.test.ts` files
+## Project Structure
 
-### Development Tools
-- **ESLint**: Code linting
-- **TypeScript Compiler**: Type checking and compilation
-- **Serverless Framework**: AWS Lambda deployment support
-
-## Architecture Overview
-
-### Domain-Driven Design (DDD)
-
-Domain-Driven Design is a methodology that focuses on modeling software according to business logic and domain knowledge. By centering development on a deep understanding of the domain, DDD facilitates the creation of complex systems.
-
-**Benefits:**
-- **Improved Communication**: Promotes a common language between developers and domain experts, improving communication and reducing interpretation errors.
-- **Clear Domain Models**: Helps build models that accurately reflect business rules and processes.
-- **High Maintainability**: By dividing the system into subdomains, it facilitates maintenance and software evolution.
-
-### Layered Architecture
-
-The backend follows a layered DDD architecture:
-
-**Presentation Layer** (`src/presentation/`)
-- Controllers handle HTTP requests/responses
-- Routes define API endpoints
-- Controllers use services from Application layer
-
-**Application Layer** (`src/application/`)
-- Services contain business logic and orchestration
-- Validator handles input validation
-- Services use repositories from Domain layer
-
-**Domain Layer** (`src/domain/`)
-- Models define core business entities (Candidate, Position, Application, Interview, etc.)
-- Repository interfaces define data access contracts
-- Pure business logic without external dependencies
-
-**Infrastructure Layer** (implicit)
-- Prisma ORM handles database operations
-- Repository implementations (via Prisma) satisfy domain interfaces
-
-### Project Structure
+Code is organized by feature first, then by layer:
 
 ```
 backend/
-├── src/
-│   ├── domain/
-│   │   ├── models/          # Domain entities
-│   │   └── repositories/    # Repository interfaces
-│   ├── application/
-│   │   ├── services/        # Business logic services
-│   │   └── validator.ts     # Input validation
-│   ├── presentation/
-│   │   └── controllers/     # HTTP request handlers
-│   ├── infrastructure/
-│   │   ├── logger.ts        # Logging utilities
-│   │   └── prismaClient.ts  # Prisma client setup
-│   ├── routes/              # Express route definitions
-│   ├── middleware/          # Express middleware
-│   ├── index.ts             # Application entry point
-│   └── lambda.ts            # AWS Lambda handler
-├── prisma/
-│   ├── schema.prisma        # Database schema
-│   └── migrations/          # Database migrations
-├── test-utils/
-│   ├── builders/            # Test data builders
-│   └── mocks/               # Mock helpers
-├── jest.config.js           # Jest configuration
-├── tsconfig.json            # TypeScript configuration
-├── serverless.yml           # Serverless Framework config
-└── package.json             # Dependencies and scripts
+├── cmd/
+│   ├── api/                     # Composition root of the HTTP API
+│   └── migrate/                 # Applies the pending migrations and exits
+├── db/
+│   ├── migrate.go               # Embeds the migrations
+│   └── migrations/              # Only goose SQL files
+├── internal/
+│   ├── position/                # One folder per feature
+│   │   ├── domain/              # Entities, value objects and rules
+│   │   ├── app/                 # Use cases and the ports they need
+│   │   └── adapters/
+│   │       ├── httpapi/         # Handlers, requests and responses
+│   │       └── postgres/        # Store, queries.sql and generated sqlcgen/
+│   ├── shared/                  # Code used by several features
+│   ├── testdb/                  # PostgreSQL for tests
+│   └── architecture_test.go     # Enforces the layer boundaries
+├── deploy/k8s/                  # Kubernetes manifests
+├── tools/go.mod                 # Pinned versions of the development tools
+├── .golangci.yml
+├── Dockerfile
+├── Makefile
+└── sqlc.yaml
 ```
 
-## Domain-Driven Design Principles
+Create a folder only when it has a file to hold.
 
-### Entities
+## Architecture: Pragmatic Hexagonal & DDD
 
-Entities are objects with a distinct identity that persists over time.
+### Layers and Dependency Rule
 
-**Before:**
-```typescript
-// Previously, candidate data might have been handled as a simple JSON object without methods.
-const candidate = {
-    id: 1,
-    firstName: 'John',
-    lastName: 'Doe',
-    email: 'john.doe@example.com'
-};
-```
+Dependencies point inward, towards the domain:
 
-**After:**
-```typescript
-export class Candidate {
-    id?: number;
-    firstName: string;
-    lastName: string;
-    email: string;
-    
-    // Constructor and methods that encapsulate business logic
-    constructor(data: any) {
-        this.id = data.id;
-        this.firstName = data.firstName;
-        this.lastName = data.lastName;
-        this.email = data.email;
-    }
+| Layer | Contains | May import | Must not import |
+| --- | --- | --- | --- |
+| `domain` | Entities, value objects, rules, state transitions | Standard library without I/O, other `domain` packages, shared domain errors | Any other layer, HTTP, SQL, logging |
+| `app` | Use cases, the ports they need, commands and filters | `domain`, other `app` packages | Adapters, HTTP, SQL |
+| `adapters/httpapi` | Handlers, request and response types | `app`, `domain` | `adapters/postgres`, database packages |
+| `adapters/postgres` | Queries, row mapping, transactions | `app`, `domain` | `adapters/httpapi`, HTTP |
+| `cmd` | Wiring, configuration, startup and shutdown | Everything | - |
+
+The [Layer Boundary Test](#layer-boundary-test) enforces these rules. Do not weaken it to make an import work; move the code to the right layer instead. It only checks imports, so rules written inside a handler or a SQL query still have to be caught in code review.
+
+Choose where code goes by what the task needs:
+
+| The task needs | Use |
+| --- | --- |
+| A rule, calculation, validation or state transition | A function or method in `domain` |
+| To read or change one aggregate | A method in the feature's `app` service |
+| Several aggregates, or an external system such as email or file storage | An `app` method that coordinates one port per system |
+| A read that applies no rules, such as a list or report | A query that returns a read model defined in `app`, without loading aggregates |
+
+### Domain
+
+- Use **plain structs and functions**. Entities do not save themselves and know nothing about the database.
+- Change state **through methods that enforce the rules** and leave the entity unchanged when they fail.
+- Pass the **current time, random values and IDs as arguments**, so rules stay deterministic.
+- An **aggregate** is what must be consistent after each change. Keep it small, and refer to other aggregates by ID.
+
+```go
+// internal/position/domain/position.go
+// Package domain holds the rules of job positions.
+package domain
+
+import (
+	"fmt"
+	"strings"
+	"unicode/utf8"
+
+	"lti.dev/backend/internal/shared/domainerror"
+)
+
+// Status is the publication state of a position. Its values are part of the API contract.
+type Status string
+
+// Valid position statuses.
+const (
+	StatusOpen   Status = "Open"
+	StatusHired  Status = "Contratado"
+	StatusClosed Status = "Cerrado"
+	StatusDraft  Status = "Borrador"
+)
+
+// MaxTitleLength is the maximum number of characters in a title.
+const MaxTitleLength = 100
+
+// Details are the fields that a recruiter can edit.
+type Details struct {
+	Title     string
+	SalaryMin *float64
+	SalaryMax *float64
 }
-```
 
-**Explanation**: `Candidate` is an entity because it has a unique identifier (`id`) that distinguishes it from other candidates, even if other properties are identical.
-
-**Best Practice**: Entities should encapsulate business logic related to their domain concept and maintain consistency of their internal state.
-
-### Value Objects
-
-Value Objects describe aspects of the domain without conceptual identity. They are defined by their attributes rather than an identifier.
-
-**Before:**
-```typescript
-// Handling education information as a simple object
-const education = {
-    institution: 'University',
-    degree: 'Bachelor',
-    startDate: '2010-01-01',
-    endDate: '2014-01-01'
-};
-```
-
-**After:**
-```typescript
-export class Education {
-    institution: string;
-    title: string;
-    startDate: Date;
-    endDate?: Date;
-    
-    constructor(data: any) {
-        this.institution = data.institution;
-        this.title = data.title;
-        this.startDate = new Date(data.startDate);
-        this.endDate = data.endDate ? new Date(data.endDate) : undefined;
-    }
+// Position is a job offer that candidates can apply to.
+type Position struct {
+	ID     int64
+	Status Status
+	Details
 }
-```
 
-**Explanation**: `Education` can be considered a Value Object in some contexts, as it describes a candidate's education without needing a unique identifier. However, in the current model, it has been assigned an id, which could contradict the pure definition of a Value Object in DDD.
-
-**Recommendation**: Classes like `Education` and `WorkExperience` currently have unique identifiers, classifying them as entities. In many cases, these could be treated as Value Objects within the context of a `Candidate` aggregate. Consider removing unique identifiers from classes that should be Value Objects, or incorporating them as part of the Candidate document if using a NoSQL database.
-
-### Aggregates
-
-Aggregates are clusters of objects that must be treated as a unit. They have a root entity that enforces invariants and consistency boundaries.
-
-**Before:**
-```typescript
-// Candidate and education data handled separately
-const candidate = { id: 1, name: 'John Doe' };
-const educations = [{ candidateId: 1, institution: 'University' }];
-```
-
-**After:**
-```typescript
-export class Candidate {
-    id?: number;
-    firstName: string;
-    lastName: string;
-    email: string;
-    educations: Education[];
-    
-    constructor(data: any) {
-        this.id = data.id;
-        this.firstName = data.firstName;
-        this.lastName = data.lastName;
-        this.email = data.email;
-        this.educations = data.educations?.map(edu => new Education(edu)) || [];
-    }
+// ChangeDetails replaces the details, or returns a ValidationError and leaves
+// the position unchanged.
+func (p *Position) ChangeDetails(details Details) error {
+	if err := details.validate(); err != nil {
+		return err
+	}
+	p.Details = details
+	return nil
 }
-```
 
-**Explanation**: `Candidate` acts as an aggregate root that contains `Education`, `WorkExperience`, `Resume`, and `Application`. `Candidate` is the root of the aggregate, as the other entities only make sense in relation to a candidate.
+func (d Details) validate() error {
+	fields := map[string]string{}
 
-**Recommendation**: Aggregates should be carefully designed to ensure that all operations within the aggregate boundary maintain consistency. Operations that affect `Education` and `WorkExperience` should be handled through the aggregate root, `Candidate`, to maintain integrity and encapsulation.
+	if strings.TrimSpace(d.Title) == "" {
+		fields["title"] = "Title is required"
+	} else if utf8.RuneCountInString(d.Title) > MaxTitleLength {
+		fields["title"] = fmt.Sprintf("Title cannot exceed %d characters", MaxTitleLength)
+	}
+	if d.SalaryMin != nil && *d.SalaryMin < 0 {
+		fields["salaryMin"] = "Minimum salary cannot be negative"
+	}
+	if d.SalaryMax != nil && *d.SalaryMax < 0 {
+		fields["salaryMax"] = "Maximum salary cannot be negative"
+	} else if d.SalaryMin != nil && d.SalaryMax != nil && *d.SalaryMax < *d.SalaryMin {
+		fields["salaryMax"] = "Maximum salary cannot be lower than minimum salary"
+	}
 
-### Repositories
-
-Repositories provide interfaces for accessing aggregates and entities, encapsulating data access logic.
-
-**Before:**
-```typescript
-// Direct database access without abstraction
-function getCandidateById(id: number) {
-    return database.query('SELECT * FROM candidates WHERE id = ?', [id]);
+	if len(fields) > 0 {
+		return &domainerror.ValidationError{Fields: fields}
+	}
+	return nil
 }
 ```
 
-**After:**
-```typescript
-export interface ICandidateRepository {
-    findById(id: number): Promise<Candidate | null>;
-    save(candidate: Candidate): Promise<Candidate>;
-    findAll(): Promise<Candidate[]>;
+### Use Cases and Ports
+
+- One `Service` per feature, with **one method per use case**. Do not create one type per use case.
+- Define **interfaces where they are used**, with only the methods needed. Do not create generic repositories or interfaces for types with a single consumer that needs no fake.
+- A use case **coordinates**; the rules it applies live in `domain`.
+- Accept interfaces and **return concrete types**.
+
+```go
+// internal/position/app/service.go
+// Package app holds the use cases of job positions.
+package app
+
+import (
+	"context"
+
+	"lti.dev/backend/internal/position/domain"
+	"lti.dev/backend/internal/shared/optional"
+)
+
+// PositionStore is the port that the use cases need from persistence.
+type PositionStore interface {
+	Position(ctx context.Context, id int64) (domain.Position, error)
+	// UpdatePosition locks the position, applies change and saves the result in
+	// one transaction. It saves nothing if change returns an error.
+	UpdatePosition(ctx context.Context, id int64, change func(*domain.Position) error) (domain.Position, error)
 }
 
-export class CandidateRepository implements ICandidateRepository {
-    async findById(id: number): Promise<Candidate | null> {
-        const data = await prisma.candidate.findUnique({ where: { id } });
-        return data ? new Candidate(data) : null;
-    }
-    
-    async save(candidate: Candidate): Promise<Candidate> {
-        // Implementation with Prisma
-    }
+// Service runs the use cases of job positions.
+type Service struct {
+	positions PositionStore
 }
-```
 
-**Explanation**: `CandidateRepository` provides a clear interface for accessing candidate data, encapsulating database access logic.
-
-**Recommendation**: 
-- Develop complete repository interfaces for each entity and aggregate, ensuring all database interactions for those entities pass through the repository
-- Implement repository methods that handle collections of entities, such as lists of Candidates, that can be filtered or modified in bulk
-- Use dependency injection to inject Prisma client into repositories
-
-### Domain Services
-
-Domain Services contain business logic that doesn't naturally belong to an entity or value object.
-
-**Before:**
-```typescript
-// Loose functions to handle business logic
-function calculateAge(candidate: any): number {
-    const today = new Date();
-    const birthDate = new Date(candidate.birthDate);
-    let age = today.getFullYear() - birthDate.getFullYear();
-    const m = today.getMonth() - birthDate.getMonth();
-    if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
-        age--;
-    }
-    return age;
+// NewService returns a Service that uses the given store.
+func NewService(positions PositionStore) *Service {
+	return &Service{positions: positions}
 }
-```
 
-**After:**
-```typescript
-export class CandidateService {
-    static calculateAge(candidate: Candidate): number {
-        const today = new Date();
-        const birthDate = new Date(candidate.birthDate);
-        let age = today.getFullYear() - birthDate.getFullYear();
-        const m = today.getMonth() - birthDate.getMonth();
-        if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
-            age--;
-        }
-        return age;
-    }
+// UpdatePositionCommand holds the fields to change. Absent fields keep their value.
+type UpdatePositionCommand struct {
+	Title     *string
+	SalaryMin optional.Value[float64]
+	SalaryMax optional.Value[float64]
 }
-```
 
-**Explanation**: `CandidateService` encapsulates business logic related to candidates, such as calculating age, providing a centralized and coherent point for handling these operations.
+// Position returns the position with the given ID.
+func (s *Service) Position(ctx context.Context, id int64) (domain.Position, error) {
+	return s.positions.Position(ctx, id)
+}
 
-### Additional Recommendations
-
-**Use of Factories**
-
-Factories are useful in DDD to encapsulate the logic of creating complex objects, ensuring that all created objects comply with domain rules from the moment of creation.
-
-**Recommendation**: Implement factories for the creation of entities and aggregates, especially those that are complex and require specific initial configuration that complies with business rules.
-
-**Improvement in Relationship Modeling**
-
-Relationships between entities and aggregates must be clear and consistent with business rules.
-
-**Recommendation**: Review and possibly redesign relationships between entities to ensure they accurately reflect domain needs and rules. This may include removing unnecessary relationships or adding new relationships that facilitate business operations.
-
-**Domain Events Integration**
-
-Domain events are an important part of DDD and can be used to handle side effects of domain operations in a decoupled manner.
-
-**Recommendation**: Implement a domain event system that allows entities and aggregates to publish events that other system components can handle without being tightly coupled to the entities that generate them.
-
-## SOLID and DRY Principles
-
-### SOLID Principles
-
-SOLID principles are five object-oriented design principles that help create more understandable, flexible, and maintainable systems.
-
-#### Single Responsibility Principle (SRP)
-
-Each class should have a single responsibility or reason to change.
-
-**Before:**
-```typescript
-// A method that handles multiple responsibilities: validation and data storage
-function processCandidate(candidate: any) {
-    if (!candidate.email.includes('@')) {
-        console.error('Invalid email');
-        return;
-    }
-    database.save(candidate);
-    console.log('Candidate saved');
+// UpdatePosition changes the details of a position.
+func (s *Service) UpdatePosition(ctx context.Context, id int64, cmd UpdatePositionCommand) (domain.Position, error) {
+	return s.positions.UpdatePosition(ctx, id, func(position *domain.Position) error {
+		details := position.Details
+		if cmd.Title != nil {
+			details.Title = *cmd.Title
+		}
+		if cmd.SalaryMin.Set {
+			details.SalaryMin = cmd.SalaryMin.Pointer
+		}
+		if cmd.SalaryMax.Set {
+			details.SalaryMax = cmd.SalaryMax.Pointer
+		}
+		return position.ChangeDetails(details)
+	})
 }
 ```
 
-**After:**
-```typescript
-export class Candidate {
-    // The class now only handles logic related to the candidate
-    validateEmail(): void {
-        if (!this.email.includes('@')) {
-            throw new Error('Invalid email');
-        }
-    }
+`UpdatePosition` receives a function so that the store can read, change and save in one transaction without exposing the transaction to the use case. See [Transactions](./database-standards.md#transactions).
+
+Absent and null JSON fields mean different things in partial updates, and a plain pointer cannot tell them apart:
+
+```go
+// internal/shared/optional/optional.go
+// Package optional tells apart a JSON field that is absent from one that is null.
+package optional
+
+import "encoding/json"
+
+// Value is the zero value when the field is absent. When the field is present,
+// Set is true and Pointer is nil only if the field was null.
+type Value[T any] struct {
+	Set     bool
+	Pointer *T
 }
 
-export class CandidateRepository {
-    async save(candidate: Candidate): Promise<Candidate> {
-        candidate.validateEmail();
-        return await prisma.candidate.create({ data: candidate });
-    }
-}
-```
-
-**Explanation**: The `Candidate` class now has separate methods for validation, while the repository handles data persistence, complying with the single responsibility principle.
-
-**Observation**: The `Candidate` class in `backend/src/domain/models/Candidate.ts` handles both business logic and data access logic.
-
-**Recommendation**: Separate data access logic into a repository layer to adhere more closely to SRP.
-
-#### Open/Closed Principle (OCP)
-
-Software entities should be open for extension but closed for modification.
-
-**Before:**
-```typescript
-// Direct modification of the class to add functionality
-class Candidate {
-    saveToDatabase() {
-        // code to save to database
-    }
-    // To add new functionality, we modify the class directly
-    sendEmail() {
-        // code to send an email
-    }
+// UnmarshalJSON is only called when the field is present.
+func (v *Value[T]) UnmarshalJSON(data []byte) error {
+	v.Set = true
+	return json.Unmarshal(data, &v.Pointer)
 }
 ```
 
-**After:**
-```typescript
-export class Candidate {
-    saveToDatabase() {
-        // code to save to database
-    }
+### HTTP Adapter
+
+- Handlers **parse the request, call one use case and write the response**. They contain no rules.
+- Define **request and response types** here, and do not add JSON tags to domain types.
+- **Return errors** from handlers, and let one shared function translate them into responses.
+
+```go
+// internal/position/adapters/httpapi/handler.go
+// Package httpapi exposes job positions over HTTP.
+package httpapi
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"strconv"
+
+	"lti.dev/backend/internal/position/app"
+	"lti.dev/backend/internal/position/domain"
+	"lti.dev/backend/internal/shared/httpjson"
+	"lti.dev/backend/internal/shared/optional"
+)
+
+type positionService interface {
+	Position(ctx context.Context, id int64) (domain.Position, error)
+	UpdatePosition(ctx context.Context, id int64, cmd app.UpdatePositionCommand) (domain.Position, error)
 }
 
-// Extend functionality without modifying the existing class
-class CandidateWithEmail extends Candidate {
-    sendEmail() {
-        // code to send an email
-    }
-}
-```
-
-**Explanation**: The email sending functionality is extended in a subclass, keeping the original class closed for modifications but open for extensions.
-
-**Observation**: The `addCandidate` function in `backend/src/application/services/candidateService.ts` directly instantiates `Candidate`, `Education`, `WorkExperience`, and `Resume` classes.
-
-**Recommendation**: Use factory methods to create instances, allowing for easier extension without modifying existing code.
-
-#### Liskov Substitution Principle (LSP)
-
-Objects of a derived class should be replaceable with objects of the base class without altering the program's functionality.
-
-**Before:**
-```typescript
-// Subclass that cannot completely replace its base class
-class TemporaryCandidate extends Candidate {
-    saveToDatabase() {
-        throw new Error("Temporary candidates can't be saved.");
-    }
-}
-```
-
-**After:**
-```typescript
-class TemporaryCandidate extends Candidate {
-    saveToDatabase() {
-        // Appropriate implementation that allows temporary handling
-        console.log("Handled temporarily");
-        // Alternative: Save to temporary storage
-    }
-}
-```
-
-**Explanation**: `TemporaryCandidate` now provides an appropriate implementation that respects the base class contract, allowing substitution without errors.
-
-**Observation**: Currently, there is no inheritance in use where LSP could be violated. The project uses composition over inheritance, which generally supports LSP.
-
-**Recommendation**: Continue using composition to avoid LSP violations and ensure that any future inheritance structures allow derived classes to substitute their base classes without altering how the program works.
-
-#### Interface Segregation Principle (ISP)
-
-Many specific interfaces are better than a single general interface.
-
-**Before:**
-```typescript
-// A large interface that small clients don't fully use
-interface CandidateOperations {
-    save(): void;
-    validate(): void;
-    sendEmail(): void;
-    generateReport(): void;
-}
-```
-
-**After:**
-```typescript
-interface SaveOperation {
-    save(): void;
+type handler struct {
+	positions positionService
 }
 
-interface EmailOperations {
-    sendEmail(): void;
+// Register adds the position routes to mux.
+func Register(mux *http.ServeMux, logger *slog.Logger, positions positionService) {
+	h := handler{positions: positions}
+	mux.HandleFunc("GET /positions/{id}", httpjson.Handle(logger, h.get))
+	mux.HandleFunc("PUT /positions/{id}", httpjson.Handle(logger, h.update))
 }
 
-interface ReportOperations {
-    generateReport(): void;
+type positionResponse struct {
+	ID        int64    `json:"id"`
+	Title     string   `json:"title"`
+	Status    string   `json:"status"`
+	SalaryMin *float64 `json:"salaryMin"`
+	SalaryMax *float64 `json:"salaryMax"`
 }
 
-class Candidate implements SaveOperation, EmailOperations {
-    save() {
-        // implementation
-    }
-    
-    sendEmail() {
-        // implementation
-    }
+type updateRequest struct {
+	Title     *string                 `json:"title"`
+	SalaryMin optional.Value[float64] `json:"salaryMin"`
+	SalaryMax optional.Value[float64] `json:"salaryMax"`
 }
-```
 
-**Explanation**: Interfaces are segregated into smaller operations, allowing classes to implement only the interfaces they need.
+type updateResponse struct {
+	Message string           `json:"message"`
+	Data    positionResponse `json:"data"`
+}
 
-**Observation**: The project does not currently use TypeScript interfaces extensively to enforce contracts for classes.
+func (h handler) get(w http.ResponseWriter, r *http.Request) error {
+	id, err := positionID(r)
+	if err != nil {
+		return err
+	}
+	position, err := h.positions.Position(r.Context(), id)
+	if err != nil {
+		return err
+	}
+	return httpjson.Write(w, http.StatusOK, toResponse(position))
+}
 
-**Recommendation**: Define more granular interfaces for service classes to ensure they only implement the methods they need.
+func (h handler) update(w http.ResponseWriter, r *http.Request) error {
+	id, err := positionID(r)
+	if err != nil {
+		return err
+	}
+	var request updateRequest
+	if err := httpjson.Read(w, r, &request); err != nil {
+		return err
+	}
+	position, err := h.positions.UpdatePosition(r.Context(), id, app.UpdatePositionCommand(request))
+	if err != nil {
+		return err
+	}
+	return httpjson.Write(w, http.StatusOK, updateResponse{
+		Message: "Position updated successfully",
+		Data:    toResponse(position),
+	})
+}
 
-#### Dependency Inversion Principle (DIP)
+func positionID(r *http.Request) (int64, error) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("%w: invalid position ID", httpjson.ErrBadRequest)
+	}
+	return id, nil
+}
 
-High-level modules should not depend on low-level modules; both should depend on abstractions.
-
-**Before:**
-```typescript
-// Direct dependency on a concrete implementation
-class Candidate {
-    private database = new PrismaClient();
-    
-    save() {
-        this.database.candidate.create({ data: this });
-    }
+func toResponse(position domain.Position) positionResponse {
+	return positionResponse{
+		ID:        position.ID,
+		Title:     position.Title,
+		Status:    string(position.Status),
+		SalaryMin: position.SalaryMin,
+		SalaryMax: position.SalaryMax,
+	}
 }
 ```
 
-**After:**
-```typescript
-interface Database {
-    save(candidate: Candidate): Promise<Candidate>;
+### Composition Root
+
+`cmd/api` creates the dependencies and connects them by hand. Do not use a dependency injection library, global variables or `init` functions.
+
+```go
+// cmd/api/main.go
+// Command api serves the LTI HTTP API.
+package main
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	positionhttp "lti.dev/backend/internal/position/adapters/httpapi"
+	positionpg "lti.dev/backend/internal/position/adapters/postgres"
+	positionapp "lti.dev/backend/internal/position/app"
+	"lti.dev/backend/internal/shared/config"
+)
+
+const (
+	readinessTimeout = 2 * time.Second
+	shutdownTimeout  = 20 * time.Second
+)
+
+func main() {
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	if err := run(context.Background(), logger); err != nil {
+		logger.Error("api stopped", "error", err)
+		os.Exit(1)
+	}
 }
 
-class Candidate {
-    private database: Database;
-    
-    constructor(database: Database) {
-        this.database = database;
-    }
-    
-    async save(): Promise<Candidate> {
-        return await this.database.save(this);
-    }
+func run(ctx context.Context, logger *slog.Logger) error {
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	cfg, err := config.FromEnv()
+	if err != nil {
+		return fmt.Errorf("read configuration: %w", err)
+	}
+	pool, err := pgxpool.New(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return fmt.Errorf("create connection pool: %w", err)
+	}
+	defer pool.Close()
+
+	server := &http.Server{
+		Addr:              net.JoinHostPort("", cfg.Port),
+		Handler:           newRouter(logger, pool),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+	}
+
+	serverErr := make(chan error, 1)
+	go func() { serverErr <- server.ListenAndServe() }()
+	logger.Info("api started", "port", cfg.Port)
+
+	select {
+	case err := <-serverErr:
+		return fmt.Errorf("serve: %w", err)
+	case <-ctx.Done():
+	}
+
+	logger.Info("api stopping")
+	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
+	defer cancel()
+	if err := server.Shutdown(shutdownCtx); err != nil {
+		return fmt.Errorf("shut down: %w", err)
+	}
+	return nil
+}
+
+func newRouter(logger *slog.Logger, pool *pgxpool.Pool) http.Handler {
+	mux := http.NewServeMux()
+
+	mux.HandleFunc("GET /livez", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})
+	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), readinessTimeout)
+		defer cancel()
+		if err := pool.Ping(ctx); err != nil {
+			logger.WarnContext(ctx, "not ready", "error", err)
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	})
+
+	positionhttp.Register(mux, logger, positionapp.NewService(positionpg.NewStore(pool)))
+
+	return mux
 }
 ```
 
-**Explanation**: `Candidate` now depends on an abstraction (Database), not a concrete implementation, which facilitates flexibility and code testing.
+### Guardrails
 
-**Observation**: Classes like `Candidate` directly depend on the concrete `PrismaClient` for database operations.
-
-**Recommendation**: Use dependency injection to invert the dependency, relying on abstractions rather than concrete implementations. Inject `PrismaClient` through the constructor or a setter method.
-
-### DRY (Don't Repeat Yourself)
-
-The DRY principle focuses on reducing duplication in code. Each piece of knowledge should have a single, unambiguous, and authoritative representation within a system.
-
-**Before:**
-```typescript
-// Repeated code to validate emails in multiple functions
-function saveCandidate(candidate: Candidate) {
-    if (!candidate.email.includes('@')) {
-        throw new Error('Invalid email');
-    }
-    // save logic
-}
-
-function updateCandidate(candidate: Candidate) {
-    if (!candidate.email.includes('@')) {
-        throw new Error('Invalid email');
-    }
-    // update logic
-}
-```
-
-**After:**
-```typescript
-export class Candidate {
-    validateEmail(): void {
-        if (!this.email.includes('@')) {
-            throw new Error('Invalid email');
-        }
-    }
-    
-    async save(): Promise<Candidate> {
-        this.validateEmail();
-        // save logic
-    }
-    
-    async update(): Promise<Candidate> {
-        this.validateEmail();
-        // update logic
-    }
-}
-```
-
-**Explanation**: Email validation is centralized in a single `validateEmail` method, eliminating code duplication in the save and update functions.
-
-**Observation**: The methods for saving entities like `Candidate`, `Education`, `WorkExperience`, and `Resume` contain repetitive logic for handling database operations.
-
-**Recommendation**: Abstract common database operation logic into a reusable function or class.
+- Do not introduce abstractions, interfaces, or new layers unless needed by the current task.
+- Reuse existing domain functions, use cases and queries before creating new files.
+- Move code to `shared` only when a second feature needs it, and name the package after what it provides, never `utils` or `common`.
+- Keep diffs focused on the requested slice.
 
 ## Coding Standards
 
 ### Naming Conventions
 
-- **Variable Naming**: Use camelCase for variables and functions (e.g., `candidateId`, `findCandidateById`)
-- **Class Naming**: Use PascalCase for classes and interfaces (e.g., `Candidate`, `CandidateRepository`)
-- **Constants Naming**: Use UPPER_SNAKE_CASE for constants (e.g., `MAX_CANDIDATES_PER_PAGE`)
-- **Type Naming**: Use PascalCase for types and interfaces (e.g., `CandidateData`, `ICandidateRepository`)
-- **File Naming**: Use camelCase for file names (e.g., `candidateService.ts`, `candidateController.ts`)
-
-**Examples:**
-
-```typescript
-// Good: All in English
-export class CandidateRepository {
-    async findById(candidateId: number): Promise<Candidate | null> {
-        // Find candidate by ID in the database
-        const candidate = await this.prisma.candidate.findUnique({
-            where: { id: candidateId }
-        });
-        return candidate ? new Candidate(candidate) : null;
-    }
-}
-
-// Avoid: Non-English comments or names
-export class RepositorioCandidato {
-    async buscarPorId(idCandidato: number): Promise<Candidato | null> {
-        // Buscar candidato por ID en la base de datos
-        const candidato = await this.prisma.candidate.findUnique({
-            where: { id: idCandidato }
-        });
-        return candidato ? new Candidato(candidato) : null;
-    }
-}
-```
-
-**Error Messages and Logs:**
-
-```typescript
-// Good: English error messages
-throw new NotFoundError('Candidate not found with the provided ID');
-logger.error('Failed to create candidate', { error: error.message });
-
-// Avoid: Non-English messages
-throw new NotFoundError('Candidato no encontrado con el ID proporcionado');
-logger.error('Error al crear candidato', { error: error.message });
-```
-
-### TypeScript Usage
-
-- **Strict Mode**: Always enable strict mode in `tsconfig.json`
-- **Type Definitions**: Use explicit types for function parameters and return values
-- **Interfaces**: Define interfaces for complex data structures
-- **Avoid `any`**: Use `unknown` or specific types instead of `any` when possible
-
-```typescript
-// Good: Explicit types
-async function findCandidateById(id: number): Promise<Candidate | null> {
-    // implementation
-}
-
-// Avoid: Using any
-function processData(data: any): any {
-    // implementation
-}
-```
+- **Packages**: short, lowercase, singular, without underscores (e.g., `position`, `httpapi`)
+- **Files**: snake_case (e.g., `position_store.go`)
+- **Exported and unexported names**: PascalCase and camelCase, constants included (e.g., `MaxTitleLength`)
+- **Initialisms**: keep their case (e.g., `candidateID`, `baseURL`)
+- **No repetition**: the package name is part of the name, so use `postgres.Store`, not `postgres.PostgresStore`
+- **Getters**: no `Get` prefix (e.g., `service.Position`)
+- **Import aliases**: only in `cmd`, where several features meet, as feature plus layer (e.g., `positionapp`)
+- **English only**: names, comments, error messages and logs. The API's status values are an exception, because they are part of the contract
 
 ### Error Handling
 
-- **Custom Error Classes**: Create domain-specific error classes
-- **Error Middleware**: Use global error middleware for consistent error responses
-- **Error Messages**: Provide descriptive error messages for debugging
+- **Handle an error once**: either return it or log it, not both.
+- **Add context when returning**: `fmt.Errorf("get position %d: %w", id, err)`. Do not start with "failed to".
+- **Check with `errors.Is` and `errors.As`**, never by comparing messages.
+- **Adapters translate** technical errors into domain errors (e.g., `pgx.ErrNoRows` into `domainerror.ErrNotFound`).
+- **Do not panic** for expected failures.
 
-```typescript
-export class NotFoundError extends Error {
-    constructor(message: string) {
-        super(message);
-        this.name = 'NotFoundError';
-    }
+```go
+// internal/shared/domainerror/domainerror.go
+// Package domainerror defines the errors that the domain reports and the HTTP
+// layer translates into status codes.
+package domainerror
+
+import "errors"
+
+// ErrNotFound means the requested entity does not exist.
+var ErrNotFound = errors.New("not found")
+
+// ValidationError lists the broken rules by field name.
+type ValidationError struct {
+	Fields map[string]string
 }
 
-// In controller
-try {
-    const candidate = await candidateService.findById(id);
-    if (!candidate) {
-        throw new NotFoundError('Candidate not found');
-    }
-    res.json(candidate);
-} catch (error) {
-    next(error);
-}
-```
-
-### Validation Patterns
-
-- **Input Validation**: Validate all inputs at the application layer
-- **Use Validator Module**: Centralize validation logic in `src/application/validator.ts`
-- **Validate Before Processing**: Always validate before executing business logic
-
-```typescript
-import { validateCandidateData } from '../application/validator';
-
-export async function addCandidate(req: Request, res: Response, next: NextFunction) {
-    try {
-        const validatedData = validateCandidateData(req.body);
-        const candidate = await candidateService.create(validatedData);
-        res.status(201).json(candidate);
-    } catch (error) {
-        next(error);
-    }
+func (e *ValidationError) Error() string {
+	return "validation failed"
 }
 ```
 
-### Logging Standards
+One function maps errors to HTTP responses, so every endpoint answers alike:
 
-- **Use Logger Class**: Use the centralized logger from `src/infrastructure/logger.ts`
-- **Log Levels**: Use appropriate log levels (info, error, warn, debug)
-- **Structured Logging**: Include relevant context in log messages
+```go
+// internal/shared/httpjson/httpjson.go
+// Package httpjson reads and writes JSON requests, responses and errors.
+package httpjson
 
-```typescript
-import { Logger } from '../infrastructure/logger';
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"maps"
+	"net/http"
+	"slices"
+	"strings"
 
-const logger = new Logger();
+	"lti.dev/backend/internal/shared/domainerror"
+)
 
-logger.info('Candidate created', { candidateId: candidate.id });
-logger.error('Failed to create candidate', { error: error.message });
+const maxBodyBytes = 1 << 20
+
+// ErrBadRequest marks requests that cannot be parsed.
+var ErrBadRequest = errors.New("bad request")
+
+type errorResponse struct {
+	Message string `json:"message"`
+	Error   string `json:"error,omitempty"`
+}
+
+// Handle adapts a handler that returns an error, and translates that error
+// into a response. The handler must not write the response before failing.
+func Handle(logger *slog.Logger, handler func(http.ResponseWriter, *http.Request) error) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		err := handler(w, r)
+		if err == nil {
+			return
+		}
+
+		status, body := toErrorResponse(err)
+		if status == http.StatusInternalServerError {
+			logger.ErrorContext(r.Context(), "request failed", "method", r.Method, "route", r.Pattern, "error", err)
+		}
+		_ = Write(w, status, body)
+	}
+}
+
+// Write sends body as JSON.
+func Write(w http.ResponseWriter, status int, body any) error {
+	payload, err := json.Marshal(body)
+	if err != nil {
+		return fmt.Errorf("encode response: %w", err)
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	// The client is gone if this fails, so there is nobody left to answer.
+	_, _ = w.Write(payload)
+	return nil
+}
+
+// Read parses the request body into target.
+func Read(w http.ResponseWriter, r *http.Request, target any) error {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes)).Decode(target); err != nil {
+		return fmt.Errorf("%w: invalid JSON body", ErrBadRequest)
+	}
+	return nil
+}
+
+func toErrorResponse(err error) (int, errorResponse) {
+	var validationErr *domainerror.ValidationError
+	switch {
+	case errors.As(err, &validationErr):
+		return http.StatusBadRequest, errorResponse{Message: "Validation failed", Error: joinFields(validationErr.Fields)}
+	case errors.Is(err, ErrBadRequest):
+		return http.StatusBadRequest, errorResponse{Message: "Invalid request", Error: err.Error()}
+	case errors.Is(err, domainerror.ErrNotFound):
+		return http.StatusNotFound, errorResponse{Message: "Resource not found"}
+	default:
+		return http.StatusInternalServerError, errorResponse{Message: "Internal server error"}
+	}
+}
+
+func joinFields(fields map[string]string) string {
+	messages := make([]string, 0, len(fields))
+	for _, name := range slices.Sorted(maps.Keys(fields)) {
+		messages = append(messages, name+": "+fields[name])
+	}
+	return strings.Join(messages, "; ")
+}
 ```
+
+### Context and Concurrency
+
+- Pass **`ctx context.Context` as the first argument** of every function that does I/O, and never store it in a struct.
+- Use the **request's context**, so work stops when the client disconnects.
+- Start a goroutine only when you know **how it ends and who waits for it**. Work that must survive the request belongs in a queue or a job, not in a goroutine: the pod can stop at any time.
+- Set a **timeout on every external call**. Never use `http.DefaultClient`, which has none.
+- Run tests with the **race detector**.
+
+### Logging
+
+- Write **JSON to standard output** with `slog`. The platform collects it; do not write log files.
+- Use a **constant message and key-value attributes**: `logger.Info("migration applied", "file", file)`.
+- Pass the logger as a **dependency**; do not log from `domain` or `app`.
+- **Never log** passwords, tokens, connection strings or candidates' personal data.
 
 ## API Design Standards
 
-### REST Endpoints
+- [api-spec.yml](./api-spec.yml) is the **contract**. Update it before the code, and match its paths, field names and error format.
+- Use **nouns for resources and HTTP methods for actions**.
+- **Errors** use the `ErrorResponse` schema: `message` is safe to show, `error` gives the detail. Never return internal errors to the client.
 
-- **RESTful Naming**: Use RESTful conventions for endpoint naming
-- **HTTP Methods**: Use appropriate HTTP methods (GET, POST, PUT, DELETE, PATCH)
-- **Resource-Based URLs**: URLs should represent resources, not actions
+| Status | When |
+| --- | --- |
+| 200 / 201 / 204 | Success / created / success without content |
+| 400 | The request cannot be parsed or breaks a validation rule |
+| 404 | The resource does not exist |
+| 409 | Conflict with the current state, if the contract defines it |
+| 500 | Unexpected error, logged with its cause |
 
-```typescript
-GET    /candidates          // List candidates
-GET    /candidates/:id      // Get candidate by ID
-POST   /candidates          // Create new candidate
-PUT    /candidates/:id      // Update candidate
-DELETE /candidates/:id      // Delete candidate
-```
+- **Collections** are always paginated, with a maximum page size.
+- **Return empty arrays**, not `null`: a nil slice becomes `null` in JSON, so create it with `make` or `[]T{}`.
+- **Avoid CORS** by serving the web application and the API under the same origin through the Ingress. If that is not possible, allow only the configured origins, never `*`.
 
-### Request/Response Patterns
+## Security
 
-- **JSON Format**: Use JSON for request and response bodies
-- **Consistent Structure**: Maintain consistent response structure across all endpoints
-- **Status Codes**: Use appropriate HTTP status codes
-
-```typescript
-// Success response
-{
-    "success": true,
-    "data": { ... },
-    "message": "Operation completed successfully"
-}
-
-// Error response
-{
-    "success": false,
-    "error": {
-        "message": "Error description",
-        "code": "ERROR_CODE"
-    }
-}
-```
-
-### Error Response Format
-
-- **Consistent Format**: All errors should follow the same response structure
-- **Error Codes**: Use meaningful error codes for different error types
-- **HTTP Status Codes**: Map errors to appropriate HTTP status codes
-
-```typescript
-// 400 Bad Request
-{
-    "success": false,
-    "error": {
-        "message": "Validation failed",
-        "code": "VALIDATION_ERROR",
-        "details": [ ... ]
-    }
-}
-
-// 404 Not Found
-{
-    "success": false,
-    "error": {
-        "message": "Resource not found",
-        "code": "NOT_FOUND"
-    }
-}
-```
-
-### CORS Configuration
-
-- **Enable CORS**: Configure CORS to allow frontend origin
-- **Secure Configuration**: Only allow specific origins in production
-- **Credentials**: Configure credentials handling appropriately
-
-```typescript
-import cors from 'cors';
-
-const corsOptions = {
-    origin: process.env.FRONTEND_URL || 'http://localhost:3000',
-    credentials: true
-};
-
-app.use(cors(corsOptions));
-```
-
-## Database Patterns
-
-### Prisma Schema
-
-- **Single Source of Truth**: `prisma/schema.prisma` is the single source of truth for database structure
-- **Relationships**: Define relationships using Prisma relations
-- **Naming Conventions**: Use consistent naming conventions (camelCase for fields, PascalCase for models)
-
-### Migrations
-
-- **Version Control**: All database changes must be version-controlled through migrations
-- **Migration Naming**: Use descriptive names for migrations
-- **Review Migrations**: Review migration files before applying
-
-```bash
-# Create migration
-npx prisma migrate dev --name descriptive_migration_name
-
-# Apply migrations in production
-npx prisma migrate deploy
-```
-
-### Repository Pattern
-
-- **Repository Interfaces**: Define repository interfaces in the domain layer
-- **Prisma Implementation**: Implement repositories using Prisma in the infrastructure layer
-- **Dependency Injection**: Inject Prisma client into repositories
-
-```typescript
-// Domain layer interface
-export interface ICandidateRepository {
-    findById(id: number): Promise<Candidate | null>;
-    save(candidate: Candidate): Promise<Candidate>;
-}
-
-// Infrastructure layer implementation
-export class CandidateRepository implements ICandidateRepository {
-    constructor(private prisma: PrismaClient) {}
-    
-    async findById(id: number): Promise<Candidate | null> {
-        const data = await this.prisma.candidate.findUnique({ where: { id } });
-        return data ? new Candidate(data) : null;
-    }
-}
-```
+- **Validate all input** at the boundary (format) and in the domain (rules).
+- **Limit** the body size and set every server timeout, as the examples do.
+- **SQL**: always pass values as parameters. See [Query Builder](./database-standards.md#query-builder).
+- **Secrets** come from the environment and are never committed, logged or baked into the image.
+- **Uploads**: check the size and detect the type from the content, not from the name. Store files in object storage under a generated name, never on the container's disk.
+- **Dependencies**: run `govulncheck ./...` in CI and keep Go updated.
+- **Authentication**: the API contract does not define any yet. Do not expose the API publicly until it does.
 
 ## Testing Standards
 
-The project has strict requirements for code quality and maintainability. These are the unit testing standards and best practices that must be applied. 
-
-### Test File Structure
-- Use descriptive test file names: `[componentName].test.ts`
-- Place test files alongside the source code they test
-- Use Jest as the testing framework with TypeScript support
-- Maintain 90% coverage threshold for branches, functions, lines, and statements
-
-
-### Test Organization Pattern
-Template:
-```typescript
-describe('[ComponentName] - [methodName]', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
-
-  describe('should_[expected_behavior]_when_[condition]', () => {
-    it('should [specific test case]', async () => {
-      // Arrange
-      // Act  
-      // Assert
-    });
-  });
-});
-```
-
-Real example:
-```typescript
-describe('CandidateService - findById', () => {
-    beforeEach(() => {
-        jest.clearAllMocks();
-    });
-
-    it('should return candidate when found', async () => {
-        // Arrange
-        const candidateId = 1;
-        const mockCandidate = new Candidate({ id: 1, firstName: 'John' });
-        (CandidateRepository.findById as jest.Mock).mockResolvedValue(mockCandidate);
-
-        // Act
-        const result = await candidateService.findById(candidateId);
-
-        // Assert
-        expect(result).toEqual(mockCandidate);
-        expect(CandidateRepository.findById).toHaveBeenCalledWith(candidateId);
-    });
-});
-```
-
-
-
-### Test Case Naming Convention
-- Use descriptive, behavior-driven naming: `should_[expected_behavior]_when_[condition]`
-- Group related test cases under descriptive `describe` blocks
-- Use snake_case for describe blocks and camelCase for individual tests
-
-### Test Structure (AAA Pattern)
-Always follow the Arrange-Act-Assert pattern:
-```typescript
-it('should update candidate stage successfully when valid data provided', async () => {
-  // Arrange - Set up test data and mocks
-  const candidateId = 1;
-  const applicationId = 1;
-  const newInterviewStep = 2;
-  
-  // Act - Execute the function under test
-  const result = await updateCandidateStage(candidateId, applicationId, newInterviewStep);
-  
-  // Assert - Verify the expected behavior
-  expect(result).toEqual(expectedResult);
-});
-```
-
-Assertion pattern:
-- Use specific matchers: `toHaveBeenCalledWith()`, `toHaveBeenCalledTimes()`
-- Verify both successful operations and error conditions
-- Check that mocks were called with correct parameters
-- Assert on return values and side effects
-
-
-
-
-
-
-
-
-### Mocking Standards
-
-- Mock all external dependencies (models, services, database clients)
-- Mock repository layers in service tests
-- Mock service layers in controller tests
-- Use `jest.mock()` at the top of test files for module-level mocking
-- Create mock instances with realistic data structures
-- Clear all mocks in `beforeEach()` to ensure test isolation
-
-
-### Test Coverage Requirements
-
-- **Comprehensive test coverage**: Include these test categories for each function:
-1. **Happy Path Tests**: Valid inputs producing expected outputs
-2. **Error Handling Tests**: Invalid inputs, missing data, database errors
-3. **Edge Cases**: Boundary values, null/undefined inputs, empty data
-4. **Validation Tests**: Input validation, business rule enforcement
-5. **Integration Points**: External service calls, database operations
-
-- **Threshold**: 90% for branches, functions, lines, and statements
-- **Coverage Reports**: Generate coverage reports with `npm run test:coverage`
-- **Coverage Files**: Coverage reports in `coverage/` directory adding the date, like YYYYMMDD-backend-coverage.md
-
-
-### Error Testing
-- Test both expected errors and unexpected errors
-- Verify error messages are descriptive and helpful
-- Test error propagation through service layers
-- Ensure proper HTTP status codes in controller tests
-
-### Controller Testing Specifics
-- Mock the service layer completely
-- Test HTTP request/response handling
-- Verify parameter parsing and validation
-- Test error response formatting
-- Use realistic Express Request/Response mocks
-
-### Service Testing Specifics
-- Mock domain models and repositories
-- Test business logic in isolation
-- Verify data transformation and validation
-- Test error handling and edge cases
-- Mock external dependencies (Prisma, validators)
-
-### Database Testing
-- Mock Prisma client and all database operations
-- Test both successful and failed database operations
-- Verify correct database queries and parameters
-- Test transaction handling and rollback scenarios
-
-### Async Testing
-- Always use `async/await` for asynchronous operations
-- Use `Promise.allSettled()` for testing concurrent operations
-- Properly handle promise rejections in tests
-- Test timeout scenarios where applicable
-
-### Test Data Management
-- Use factory functions for creating test data
-- Keep test data consistent and realistic
-- Avoid hardcoded values in multiple places
-- Use meaningful test data that reflects real-world scenarios
-
-### Integration Testing
-
-- **Controller Testing**: Test HTTP request/response handling
-- **Database Testing**: Test repository implementations with database
-- **End-to-End Flow**: Test complete request flows
-
-
-### Code Quality Standards
-
-#### TypeScript Usage
-- Use strict typing for all test parameters and return values
-- Define proper interfaces for mock data
-- Use type assertions sparingly and with proper justification
-- Leverage TypeScript's type system for better test reliability
-
-#### Documentation
-- Write clear, descriptive test names that explain the scenario
-- Add comments for complex test setups
-- Document any special test conditions or edge cases
-- Keep test code as readable as production code
-
-#### Performance Considerations
-- Keep tests fast and focused
-- Avoid unnecessary async operations in tests
-- Use appropriate mock strategies to avoid real I/O
-- Group related tests to minimize setup/teardown overhead
-
-### Integration with Development Workflow
-- Run tests before every commit
-- Ensure all tests pass before merging
-- Use test-driven development when appropriate
-- Update tests when modifying existing functionality
-
-### Common Anti-Patterns to Avoid
-- Don't test implementation details, test behavior
-- Don't create overly complex test setups
-- Don't ignore failing tests or skip error scenarios
-- Don't use real database connections in unit tests
-- Don't create tests that depend on external services
-- Don't write tests that are too tightly coupled to implementation
-
-### Example Test Structure
-
-
-
-## Performance Best Practices
-
-### Database Query Optimization
-
-- **Select Specific Fields**: Only select fields that are needed
-- **Use Indexes**: Ensure proper database indexes for frequently queried fields
-- **Avoid N+1 Queries**: Use Prisma's `include` to fetch related data efficiently
-
-```typescript
-// Good: Fetch related data efficiently
-const candidate = await prisma.candidate.findUnique({
-    where: { id },
-    include: {
-        educations: true,
-        workExperiences: true
-    }
-});
-
-// Avoid: N+1 queries
-const candidate = await prisma.candidate.findUnique({ where: { id } });
-const educations = await prisma.education.findMany({ where: { candidateId: id } });
-```
-
-### Async/Await Patterns
-
-- **Always Use Async/Await**: Use async/await instead of promises chains
-- **Error Handling**: Properly handle errors in async operations
-- **Parallel Operations**: Use `Promise.all()` for parallel operations when appropriate
-
-```typescript
-// Good: Parallel operations
-const [candidates, positions] = await Promise.all([
-    candidateService.findAll(),
-    positionService.findAll()
-]);
-```
-
-### Error Handling Performance
-
-- **Early Returns**: Return early to avoid unnecessary processing
-- **Error Propagation**: Let errors propagate naturally through the call stack
-- **Avoid Over-Wrapping**: Don't wrap errors unnecessarily
-
-## Security Best Practices
-
-### Input Validation
-
-- **Validate All Inputs**: Validate all user inputs before processing
-- **Sanitize Data**: Sanitize data to prevent injection attacks
-- **Type Checking**: Use TypeScript and validation to ensure type safety
-
-### Environment Variables
-
-- **Never Commit Secrets**: Never commit `.env` files or secrets to version control
-- **Use Environment Variables**: Use environment variables for configuration
-- **Validate Environment**: Validate required environment variables at startup
-
-```typescript
-// Validate required environment variables
-const requiredEnvVars = ['DATABASE_URL', 'PORT'];
-requiredEnvVars.forEach(varName => {
-    if (!process.env[varName]) {
-        throw new Error(`Missing required environment variable: ${varName}`);
-    }
-});
-```
-
-### Dependency Injection
-
-- **Inject Prisma Client**: Inject Prisma client via Express middleware
-- **Avoid Global State**: Avoid global state for database connections
-- **Testability**: Use dependency injection to improve testability
-
-```typescript
-// Middleware to inject Prisma client
-app.use((req: Request, res: Response, next: NextFunction) => {
-    req.prisma = prisma;
-    next();
-});
-
-// Use in controllers
-export async function getCandidate(req: Request, res: Response) {
-    const candidate = await req.prisma.candidate.findUnique({
-        where: { id: req.params.id }
-    });
-    res.json(candidate);
+### Testing by Layer
+
+Follow TDD and put most tests where the rules are:
+
+| Layer | Test with | What to cover |
+| --- | --- | --- |
+| `domain` | Plain tests, no fakes | Every rule and edge case |
+| `app` | Hand-written fakes of the ports | Coordination, partial updates and failure paths |
+| `adapters/httpapi` | `httptest` with a fake service | Parsing, status codes and JSON shape |
+| `adapters/postgres` | A real PostgreSQL | Queries, mapping, transactions and constraints |
+
+Do not mock the database: a mock only proves that the code sends the SQL you wrote, not that the SQL works.
+
+### Test Conventions
+
+- Use **table-driven tests** with named cases, and keep the arrange, act and assert steps visible.
+- Test **behavior through the exported API**, from a `_test` package.
+- Run tests in **parallel** with `t.Parallel()`, and use `t.Context()` and `t.Cleanup()`.
+- Compare with `==`, `errors.Is` and the standard library. Write messages as `got X, want Y`.
+- Keep **coverage at 90% or higher**, excluding `cmd` and generated code.
+
+```go
+// internal/position/domain/position_test.go
+package domain_test
+
+import (
+	"errors"
+	"maps"
+	"strings"
+	"testing"
+
+	"lti.dev/backend/internal/position/domain"
+	"lti.dev/backend/internal/shared/domainerror"
+)
+
+func TestPosition_ChangeDetails(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]struct {
+		details    domain.Details
+		wantFields map[string]string
+	}{
+		"accepts valid details": {
+			details: domain.Details{Title: "Backend Engineer", SalaryMin: new(30000.0), SalaryMax: new(45000.0)},
+		},
+		"accepts a title at the limit, counting characters instead of bytes": {
+			details: domain.Details{Title: strings.Repeat("ñ", domain.MaxTitleLength)},
+		},
+		"rejects an empty title": {
+			details:    domain.Details{Title: " "},
+			wantFields: map[string]string{"title": "Title is required"},
+		},
+		"rejects a maximum salary lower than the minimum": {
+			details:    domain.Details{Title: "Backend Engineer", SalaryMin: new(45000.0), SalaryMax: new(30000.0)},
+			wantFields: map[string]string{"salaryMax": "Maximum salary cannot be lower than minimum salary"},
+		},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			original := domain.Position{ID: 1, Details: domain.Details{Title: "Original"}}
+			position := original
+
+			err := position.ChangeDetails(tt.details)
+
+			if tt.wantFields == nil {
+				if err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+				if position.Details != tt.details {
+					t.Errorf("details = %+v, want %+v", position.Details, tt.details)
+				}
+				return
+			}
+			var validationErr *domainerror.ValidationError
+			if !errors.As(err, &validationErr) {
+				t.Fatalf("error = %v, want a ValidationError", err)
+			}
+			if !maps.Equal(validationErr.Fields, tt.wantFields) {
+				t.Errorf("fields = %v, want %v", validationErr.Fields, tt.wantFields)
+			}
+			if position != original {
+				t.Errorf("position changed to %+v after an error", position)
+			}
+		})
+	}
 }
 ```
 
-## Development Workflow
+A fake is enough to test a use case:
 
-### Git Workflow
+```go
+// internal/position/app/service_test.go
+package app_test
+
+import (
+	"context"
+	"testing"
+
+	"lti.dev/backend/internal/position/app"
+	"lti.dev/backend/internal/position/domain"
+	"lti.dev/backend/internal/shared/domainerror"
+	"lti.dev/backend/internal/shared/optional"
+)
+
+type fakePositionStore map[int64]domain.Position
+
+func (f fakePositionStore) Position(_ context.Context, id int64) (domain.Position, error) {
+	position, ok := f[id]
+	if !ok {
+		return domain.Position{}, domainerror.ErrNotFound
+	}
+	return position, nil
+}
+
+func (f fakePositionStore) UpdatePosition(
+	ctx context.Context, id int64, change func(*domain.Position) error,
+) (domain.Position, error) {
+	position, err := f.Position(ctx, id)
+	if err != nil {
+		return domain.Position{}, err
+	}
+	if err := change(&position); err != nil {
+		return domain.Position{}, err
+	}
+	f[id] = position
+	return position, nil
+}
+
+func TestService_UpdatePosition_KeepsAbsentFieldsAndClearsNullOnes(t *testing.T) {
+	t.Parallel()
+	salaryMin, salaryMax := new(30000.0), new(45000.0)
+	store := fakePositionStore{1: {ID: 1, Details: domain.Details{Title: "Original", SalaryMin: salaryMin, SalaryMax: salaryMax}}}
+
+	_, err := app.NewService(store).UpdatePosition(t.Context(), 1, app.UpdatePositionCommand{
+		SalaryMax: optional.Value[float64]{Set: true, Pointer: nil},
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	want := domain.Details{Title: "Original", SalaryMin: salaryMin, SalaryMax: nil}
+	if got := store[1].Details; got != want {
+		t.Errorf("details = %+v, want %+v", got, want)
+	}
+}
+```
+
+[Database Standards](./database-standards.md#testing) shows how to test a store.
+
+### Layer Boundary Test
+
+Add this test when creating the backend. It covers every feature without further configuration.
+
+```go
+// internal/architecture_test.go
+package internal_test
+
+import (
+	"go/parser"
+	"go/token"
+	"io/fs"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+const anyFeature = `^lti\.dev/backend/internal/[^/]+/`
+
+var (
+	domain      = regexp.MustCompile(anyFeature + `domain$`)
+	app         = regexp.MustCompile(anyFeature + `app$`)
+	anyLayer    = regexp.MustCompile(anyFeature + `(domain|app|adapters)(/|$)`)
+	httpAdapter = regexp.MustCompile(anyFeature + `adapters/httpapi$`)
+	pgAdapter   = regexp.MustCompile(anyFeature + `adapters/postgres(/|$)`)
+	pureShared  = regexp.MustCompile(`^lti\.dev/backend/internal/shared/(domainerror|optional)$`)
+
+	standardLibrary = regexp.MustCompile(`^[^./]+(/|$)`)
+	inputOutput     = regexp.MustCompile(`^(net|os|database|log)(/|$)`)
+	netHTTP         = regexp.MustCompile(`^net/http$`)
+	database        = regexp.MustCompile(`^(database/sql|github\.com/jackc/pgx/.*)$`)
+)
+
+// isAllowed reports whether a file in the given folder of internal/ may import path.
+func isAllowed(folder, path string) bool {
+	matches := func(patterns ...*regexp.Regexp) bool {
+		for _, pattern := range patterns {
+			if pattern.MatchString(path) {
+				return true
+			}
+		}
+		return false
+	}
+
+	feature, layer, _ := strings.Cut(filepath.ToSlash(folder), "/")
+	switch {
+	case feature == "shared":
+		return !matches(anyLayer)
+	case layer == "domain":
+		return matches(standardLibrary, domain, pureShared) && !matches(inputOutput)
+	case layer == "app":
+		return matches(standardLibrary, domain, app, pureShared) && !matches(inputOutput)
+	case strings.HasPrefix(layer, "adapters/httpapi"):
+		return !matches(database, pgAdapter)
+	case strings.HasPrefix(layer, "adapters/postgres"):
+		return !matches(netHTTP, httpAdapter)
+	default:
+		return true
+	}
+}
+
+func TestLayerBoundaries(t *testing.T) {
+	t.Parallel()
+
+	err := filepath.WalkDir(".", func(file string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || !strings.HasSuffix(file, ".go") || strings.HasSuffix(file, "_test.go") {
+			return err
+		}
+		source, err := parser.ParseFile(token.NewFileSet(), file, nil, parser.ImportsOnly)
+		if err != nil {
+			return err
+		}
+		for _, spec := range source.Imports {
+			path, err := strconv.Unquote(spec.Path.Value)
+			if err != nil {
+				return err
+			}
+			if !isAllowed(filepath.Dir(file), path) {
+				t.Errorf("%s must not import %s", file, path)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+```
+
+## Configuration Standards
+
+- Read settings **from the environment, once, at startup**, and fail immediately if a required one is missing.
+- Pass each component only the settings it needs.
+
+| Variable | Required | Meaning |
+| --- | --- | --- |
+| `DATABASE_URL` | Yes | PostgreSQL URL. It can include pool settings, such as `pool_max_conns` |
+| `PORT` | No | HTTP port, 3000 by default |
+
+Lint configuration:
+
+```yaml
+version: "2"
+
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - errorlint
+    - exhaustive
+    - gosec
+    - misspell
+    - noctx
+    - revive
+    - sloglint
+    - unconvert
+    - unparam
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - lti.dev/backend
+```
+
+Disable a lint rule only on the affected line, with the reason: `//nolint:gosec // reason`.
+
+## Development Workflow
 
 - **Feature Branches**: Develop features in separate branches, adding descriptive suffix "-backend" to allow working in parallel and avoid conflicts or collisions
 - **Descriptive Commits**: Write descriptive commit messages in English
 - **Code Review**: Code review before merging
 - **Small Branches**: Keep branches small and focused
 
-### Development Scripts
+Development tools are pinned in their own module, so their dependencies do not mix with the application's:
 
 ```bash
-npm run dev          # Development server with hot reload
-npm run build        # Build for production
-npm test             # Run tests
-npm run test:coverage # Run tests with coverage
-npm run prisma:generate  # Generate Prisma client
-npx prisma migrate dev   # Create and apply migration
-npx prisma db seed       # Seed database
+mkdir tools && cd tools
+go mod init lti.dev/backend/tools
+go get -tool github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
+go get -tool github.com/pressly/goose/v3/cmd/goose@v3.30.2
+go get -tool github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 ```
 
-### Code Quality
+```makefile
+-include .env
+export
 
-- **ESLint Validation**: Run ESLint before commits
-- **TypeScript Compilation**: Ensure TypeScript compiles without errors
-- **All Tests Passing**: Ensure all tests pass before deployment
-- **Code Review**: Review code for adherence to standards
+TOOL := go tool -modfile=tools/go.mod
 
-## Serverless Deployment
+.PHONY: run migrate migration generate lint test test-short check
 
-### AWS Lambda Configuration
+run: ## Start the API
+	go run ./cmd/api
 
-- **Lambda Handler**: Entry point is `src/lambda.ts`
-- **Serverless HTTP**: Use `serverless-http` to wrap Express app
-- **Environment Variables**: Configure environment variables in `serverless.yml`
+migrate: ## Apply pending migrations
+	go run ./cmd/migrate
 
-### Serverless Framework
+migration: ## Create a migration: make migration name=add_position_location
+	$(TOOL) goose -dir db/migrations create $(name) sql
 
-- **Configuration File**: `serverless.yml` defines Lambda configuration
-- **Build Command**: Use `npm run build:lambda` for Lambda builds
-- **Deployment**: Deploy using Serverless Framework CLI
+generate: ## Regenerate the sqlc code
+	$(TOOL) sqlc generate
 
-```typescript
-// lambda.ts
-import { APIGatewayProxyEvent, APIGatewayProxyResult, Context } from 'aws-lambda';
-import serverless from 'serverless-http';
-import { app } from './index';
+lint:
+	$(TOOL) golangci-lint run
 
-const serverlessHandler = serverless(app);
+test: ## Run every test (needs Docker)
+	go test -race ./...
 
-export const handler = async (
-  event: APIGatewayProxyEvent,
-  context: Context
-): Promise<APIGatewayProxyResult> => {
-  context.callbackWaitsForEmptyEventLoop = false;
-  return await serverlessHandler(event, context) as APIGatewayProxyResult;
-};
+test-short: ## Run the tests that do not need Docker
+	go test -short ./...
+
+check: lint test ## Run every check that CI runs
+	go mod tidy -diff
+	$(TOOL) sqlc diff
+	$(TOOL) goose -dir db/migrations validate
 ```
 
-This document serves as the foundation for maintaining code quality and consistency across the LTI backend application. All team members should follow these practices to ensure a maintainable, scalable, and testable codebase.
+`make check` must pass before committing, and CI runs the same command. Values in `.env` must not be quoted, because Make keeps the quotes.
