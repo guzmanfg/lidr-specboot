@@ -35,9 +35,10 @@ This file only describes how to apply them; if they differ, the documents win.
 6. Define the queries. Use sqlc by default, and justify every use of the query builder. Name the index that supports each new query on a large table.
 7. Define the transaction boundaries, and what happens when two requests change the same data.
 8. Define the handlers: routes, request and response types, and the status code of each error.
-9. Connect everything in `cmd/api`, and list any new configuration.
-10. If the layer boundary test is missing, include adding it in the plan.
-11. List only the files this slice needs. Do not plan empty folders or layers for future use.
+9. State whether the API is public or internal, and which permissions each use case checks. If the project has not chosen how to authenticate users and the feature needs it, ask.
+10. Connect everything in `cmd/api`, and list any new configuration.
+11. If the layer boundary test is missing, include adding it in the plan.
+12. List only the files this slice needs. Do not plan empty folders or layers for future use.
 
 Do not propose an ORM, a web framework, generic repositories, one type per use case, or a dependency injection library.
 
@@ -55,6 +56,7 @@ Do not propose an ORM, a web framework, generic repositories, one type per use c
 - SQL values are parameters, dynamic column names come from a fixed list, and there are no N+1 queries.
 - Transactions are short, and concurrent changes cannot overwrite each other.
 - Generated code is up to date and stays inside `adapters/postgres`.
+- Permissions are checked in the service, and no identity is taken from an unsigned header.
 - Logs contain no secrets or personal data.
 - Each layer has the tests the standards require, and stores are tested against a real PostgreSQL.
 

@@ -1,5 +1,5 @@
 ---
-description: Deployment standards for the LTI backend including the container image, Kubernetes manifests, health checks, graceful shutdown, migrations and release order
+description: Deployment standards for the LTI backend including the container image, Kubernetes manifests, network exposure, health checks, graceful shutdown, migrations and release order
 globs: ["backend/Dockerfile", "backend/.dockerignore", "backend/deploy/**/*"]
 alwaysApply: true
 ---
@@ -13,6 +13,7 @@ alwaysApply: true
 - [Kubernetes](#kubernetes)
   - [Migrations](#migrations)
   - [API](#api)
+  - [Network Exposure](#network-exposure)
   - [Choosing the Values](#choosing-the-values)
 - [Release Order](#release-order)
 
@@ -181,6 +182,37 @@ spec:
     matchLabels:
       app: backend-api
 ```
+
+### Network Exposure
+
+By default, every pod in a cluster can call every other pod, so being internal does not protect an API by itself.
+
+- **Internal APIs** have no Ingress, and a `NetworkPolicy` that allows only the expected callers.
+- **Public APIs** are reached through an Ingress with TLS, and authenticate users as described in [Authentication and Authorization](./backend-standards.md#authentication-and-authorization). If a BFF or proxy does it, the API itself has no Ingress, and its `NetworkPolicy` allows only that BFF or proxy.
+- **mTLS or service tokens** are worth adding when the data is sensitive or several teams share the cluster, because a `NetworkPolicy` does not prove who the caller is.
+
+```yaml
+# deploy/k8s/network-policy.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: backend-api
+spec:
+  podSelector:
+    matchLabels:
+      app: backend-api
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: example-caller # One entry per service that may call the API
+      ports:
+        - protocol: TCP
+          port: http
+```
+
+A `podSelector` only matches pods in the same namespace; add a `namespaceSelector` for callers in another one. The cluster's network plugin must support network policies. Otherwise they are accepted but have no effect, so check that a pod that is not allowed cannot connect.
 
 ### Choosing the Values
 

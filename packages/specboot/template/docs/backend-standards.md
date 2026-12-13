@@ -25,6 +25,7 @@ alwaysApply: true
   - [Logging](#logging)
 - [API Design Standards](#api-design-standards)
 - [Security](#security)
+  - [Authentication and Authorization](#authentication-and-authorization)
 - [Testing Standards](#testing-standards)
   - [Testing by Layer](#testing-by-layer)
   - [Test Conventions](#test-conventions)
@@ -682,7 +683,31 @@ func joinFields(fields map[string]string) string {
 - **Secrets** come from the environment and are never committed, logged or baked into the image.
 - **Uploads**: check the size and detect the type from the content, not from the name. Store files in object storage under a generated name, never on the container's disk.
 - **Dependencies**: run `govulncheck ./...` in CI and keep Go updated.
-- **Authentication**: the API contract does not define any yet. Do not expose the API publicly until it does.
+
+### Authentication and Authorization
+
+What an API needs depends on who can reach it. State in its documentation whether it is public or internal:
+
+| API | Requires |
+| --- | --- |
+| **Public**: reachable from outside the cluster | User authentication, with one of the choices below |
+| **Internal**: reachable only by other services | No user login. Restrict the callers as described in [Network Exposure](./deployment-standards.md#network-exposure) |
+| **Public or internal, with data that depends on the user** | A verified user identity, and permission checks in the service |
+
+Each project chooses where a public API authenticates users:
+
+| Choice | How it works | Consider |
+| --- | --- | --- |
+| **BFF** (backend for frontend) | A service per client signs the user in, keeps the tokens on the server and gives the browser a session cookie | Can also shape the data for its client. One more service to build and operate. The cookie needs CSRF protection |
+| **Authenticating proxy** | A ready-made proxy or gateway signs the user in before forwarding the request | No code to write. Nothing may reach the API without going through the proxy |
+| **OIDC in the client** | The client signs in with OpenID Connect and PKCE, and the API verifies the access token | No extra service. The client stores the tokens, which in a browser are exposed to injected scripts |
+
+Whatever the choice:
+
+- **Check permissions in the service**, in `app` or `domain`. Whoever authenticates the user knows who they are, not whether they may see a given candidate.
+- **Pass the identity between services as a signed token**, and verify its signature, issuer, audience and expiry. Do not trust a plain header such as `X-User-Id`, which any pod could send.
+- **Read the identity in the HTTP adapter**, and pass it to the use case as an argument. `domain` and `app` know about users and permissions, not about tokens or cookies.
+- **Do not store passwords.** Use an identity provider.
 
 ## Testing Standards
 
