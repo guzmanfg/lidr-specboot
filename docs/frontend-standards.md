@@ -1,5 +1,5 @@
 ---
-description: Frontend development standards, best practices, and conventions for the LTI React application including component patterns, state management, UI/UX guidelines, and testing practices
+description: Frontend development standards, best practices, and conventions for the LTI React application including pragmatic hexagonal architecture, component patterns, state management, UI/UX guidelines, and testing practices
 globs: ["frontend/src/**/*.{js,jsx,ts,tsx}", "frontend/cypress/**/*.{ts,js}", "frontend/tsconfig.json", "frontend/cypress.config.ts", "frontend/package.json"]
 alwaysApply: true
 ---
@@ -16,17 +16,20 @@ alwaysApply: true
   - [Testing Framework](#testing-framework)
   - [Development Tools](#development-tools)
 - [Project Structure](#project-structure)
+- [Architecture in React](#architecture-in-react)
+  - [Layers](#layers)
+  - [Complexity Ladder Examples](#complexity-ladder-examples)
 - [Coding Standards](#coding-standards)
-  - [Language and Naming Conventions](#language-and-naming-conventions)
+  - [Naming Conventions](#naming-conventions)
   - [Component Conventions](#component-conventions)
   - [State Management](#state-management)
-  - [Service Layer Architecture](#service-layer-architecture)
 - [UI/UX Standards](#uiux-standards)
   - [Bootstrap Integration](#bootstrap-integration)
   - [Form Handling](#form-handling)
   - [Navigation Patterns](#navigation-patterns)
   - [Accessibility](#accessibility)
 - [Testing Standards](#testing-standards)
+  - [Testing by Layer](#testing-by-layer)
   - [End-to-End Testing with Cypress](#end-to-end-testing-with-cypress)
   - [Test Organization](#test-organization)
 - [Configuration Standards](#configuration-standards)
@@ -42,8 +45,8 @@ alwaysApply: true
   - [Development Scripts](#development-scripts)
   - [Code Quality](#code-quality)
 - [Migration Strategy](#migration-strategy)
+  - [Migrating to the Feature Structure](#migrating-to-the-feature-structure)
   - [TypeScript Migration](#typescript-migration)
-  - [Component Modernization](#component-modernization)
 
 ---
 
@@ -66,7 +69,8 @@ This document outlines the best practices, conventions, and standards used in th
 - **React DatePicker 6.9.0**: Date input components
 
 ### State Management & Data Flow
-- **React Hooks**: useState, useEffect for local state management
+- **TanStack Query 5**: Server state (queries, mutations, caching)
+- **React Hooks**: useState for local UI state
 - **React Beautiful DND 13.1.1**: Drag and drop functionality
 - **Axios**: HTTP client for API communication
 
@@ -82,23 +86,267 @@ This document outlines the best practices, conventions, and standards used in th
 
 ## Project Structure
 
+The layers are defined in [Client Architecture](./client-architecture.md):
+
 ```
 frontend/
-├── public/                 # Static assets
+├── public/                      # Static assets
 ├── src/
-│   ├── components/        # Reusable UI components
-│   ├── services/         # API service layer
-│   ├── pages/           # Page components (future organization)
-│   ├── assets/          # Images, fonts, static resources
-│   ├── App.js           # Main application component
-│   ├── index.tsx        # Application entry point
-│   └── index.css        # Global styles
+│   ├── app/                     # Composition root: App.tsx, routes, providers
+│   ├── features/
+│   │   └── positions/
+│   │       ├── domain/          # Pure rules, types, value objects
+│   │       ├── data/            # API adapter, DTO mapping, query/mutation hooks
+│   │       ├── use-cases/       # Only for multi-step workflows (see the ladder)
+│   │       └── ui/              # Pages, components and UI-only hooks
+│   ├── shared/
+│   │   ├── api/                 # Configured HTTP client
+│   │   └── ui/                  # Components and UI-only hooks used by several features
+│   ├── assets/                  # Images, fonts, static resources
+│   ├── index.tsx                # Application entry point
+│   └── index.css                # Global styles
 ├── cypress/
-│   └── e2e/            # End-to-end test files
-├── package.json         # Dependencies and scripts
-├── tsconfig.json       # TypeScript configuration
-└── cypress.config.ts   # Cypress configuration
+│   └── e2e/                     # End-to-end test files
+├── package.json                 # Dependencies and scripts
+├── tsconfig.json                # TypeScript configuration
+└── cypress.config.ts            # Cypress configuration
 ```
+
+Keep unit tests next to the file they test (`position.ts`, `position.test.ts`).
+
+## Architecture in React
+
+[Client Architecture](./client-architecture.md) is mandatory reading: it defines the layers and their allowed imports, the complexity ladder and the guardrails. This section only shows how to apply them in React.
+
+### Layers
+
+| Layer | In React |
+| --- | --- |
+| `domain/` | Plain TypeScript, with no React imports |
+| `data/` | axios functions, DTO types and mappers, TanStack Query hooks |
+| `use-cases/` | Plain async functions |
+| `ui/` | Pages, components and UI-only hooks |
+
+ESLint enforces the allowed imports, see [ESLint Configuration](#eslint-configuration).
+
+### Complexity Ladder Examples
+
+#### Level 1: Pure Domain Function
+
+```typescript
+// src/features/positions/domain/position.ts
+export type PositionStatus = 'open' | 'hired' | 'closed' | 'draft';
+
+export type Position = {
+    id: number;
+    title: string;
+    status: PositionStatus;
+    salaryMin: number | null;
+    salaryMax: number | null;
+};
+
+export type PositionChanges = Pick<Position, 'title' | 'salaryMin' | 'salaryMax'>;
+export type PositionErrors = Partial<Record<keyof PositionChanges, string>>;
+
+export const MAX_TITLE_LENGTH = 100;
+
+export const validatePositionChanges = ({ title, salaryMin, salaryMax }: PositionChanges): PositionErrors => {
+    const errors: PositionErrors = {};
+
+    if (title.trim() === '') {
+        errors.title = 'Title is required';
+    } else if (title.length > MAX_TITLE_LENGTH) {
+        errors.title = `Title cannot exceed ${MAX_TITLE_LENGTH} characters`;
+    }
+    if (salaryMin !== null && salaryMin < 0) {
+        errors.salaryMin = 'Minimum salary cannot be negative';
+    }
+    if (salaryMax !== null && salaryMax < 0) {
+        errors.salaryMax = 'Maximum salary cannot be negative';
+    } else if (salaryMin !== null && salaryMax !== null && salaryMax < salaryMin) {
+        errors.salaryMax = 'Maximum salary cannot be lower than minimum salary';
+    }
+
+    return errors;
+};
+```
+
+#### Level 2: Query/Mutation Hooks
+
+All features share one HTTP client:
+
+```typescript
+// src/shared/api/httpClient.ts
+import axios from 'axios';
+
+export const httpClient = axios.create({
+    baseURL: process.env.REACT_APP_API_URL
+});
+```
+
+The adapter owns the DTO types, and is the only place that knows the API's status values:
+
+```typescript
+// src/features/positions/data/positionApi.ts
+import { httpClient } from '../../../shared/api/httpClient';
+import { Position, PositionChanges, PositionStatus } from '../domain/position';
+
+type PositionDto = {
+    id: number;
+    title: string;
+    status: string;
+    salaryMin?: number | null;
+    salaryMax?: number | null;
+};
+
+const STATUS_BY_API_VALUE = new Map<string, PositionStatus>([
+    ['Open', 'open'],
+    ['Contratado', 'hired'],
+    ['Cerrado', 'closed'],
+    ['Borrador', 'draft'],
+    ['Draft', 'draft'] // Database default, see data-model.md
+]);
+
+const toPosition = (dto: PositionDto): Position => {
+    const status = STATUS_BY_API_VALUE.get(dto.status);
+    if (status === undefined) {
+        throw new Error(`Unknown position status: ${dto.status}`);
+    }
+
+    return {
+        id: dto.id,
+        title: dto.title,
+        status,
+        salaryMin: dto.salaryMin ?? null,
+        salaryMax: dto.salaryMax ?? null
+    };
+};
+
+export const fetchPosition = async (id: number): Promise<Position> => {
+    const response = await httpClient.get<PositionDto>(`/positions/${id}`);
+    return toPosition(response.data);
+};
+
+export const updatePosition = async (id: number, changes: PositionChanges): Promise<Position> => {
+    const response = await httpClient.put<{ data: PositionDto }>(`/positions/${id}`, changes);
+    return toPosition(response.data.data);
+};
+```
+
+Hooks are what the UI consumes. Keep query keys in the same file as the hooks that use them:
+
+```typescript
+// src/features/positions/data/positionQueries.ts
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { PositionChanges } from '../domain/position';
+import { fetchPosition, updatePosition } from './positionApi';
+
+const positionKeys = {
+    all: ['positions'] as const,
+    detail: (id: number) => ['positions', id] as const
+};
+
+export const usePosition = (id: number) =>
+    useQuery({
+        queryKey: positionKeys.detail(id),
+        queryFn: () => fetchPosition(id)
+    });
+
+export const useUpdatePosition = (id: number) => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: (changes: PositionChanges) => updatePosition(id, changes),
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: positionKeys.all })
+    });
+};
+```
+
+The component only renders state and dispatches events:
+
+```tsx
+// src/features/positions/ui/PositionTitleForm.tsx
+import React, { useState } from 'react';
+import { Alert, Button, Form } from 'react-bootstrap';
+import { useUpdatePosition } from '../data/positionQueries';
+import { Position, validatePositionChanges } from '../domain/position';
+
+type PositionTitleFormProps = {
+    position: Position;
+};
+
+export const PositionTitleForm: React.FC<PositionTitleFormProps> = ({ position }) => {
+    const [title, setTitle] = useState(position.title);
+    const { mutate: savePosition, isPending, isError } = useUpdatePosition(position.id);
+
+    const changes = { title, salaryMin: position.salaryMin, salaryMax: position.salaryMax };
+    const errors = validatePositionChanges(changes);
+    const hasErrors = Object.keys(errors).length > 0;
+
+    const handleSubmit = (event: React.FormEvent) => {
+        event.preventDefault();
+        savePosition(changes);
+    };
+
+    return (
+        <Form onSubmit={handleSubmit}>
+            {isError && <Alert variant="danger">Unable to save the position. Please try again later.</Alert>}
+            <Form.Group className="mb-3" controlId="position-title">
+                <Form.Label>Title *</Form.Label>
+                <Form.Control
+                    value={title}
+                    onChange={(event) => setTitle(event.target.value)}
+                    isInvalid={errors.title !== undefined}
+                />
+                <Form.Control.Feedback type="invalid">{errors.title}</Form.Control.Feedback>
+            </Form.Group>
+            <Button type="submit" disabled={isPending || hasErrors}>
+                {isPending ? 'Saving...' : 'Save'}
+            </Button>
+        </Form>
+    );
+};
+```
+
+#### Level 3: Explicit Use Case
+
+Registering a candidate with a resume qualifies: it uploads a file, creates the candidate with the result, and must tell the user which step failed.
+
+```typescript
+// src/features/candidates/use-cases/registerCandidate.ts
+import { NewCandidate, UploadedResume } from '../domain/candidate';
+
+type RegisterCandidateDependencies = {
+    uploadResume: (file: File) => Promise<UploadedResume>;
+    createCandidate: (candidate: NewCandidate, resume: UploadedResume) => Promise<number>;
+};
+
+export type RegisterCandidateResult =
+    | { status: 'registered'; candidateId: number }
+    | { status: 'resume-upload-failed' }
+    | { status: 'candidate-creation-failed' };
+
+export const registerCandidate = async (
+    candidate: NewCandidate,
+    resumeFile: File,
+    { uploadResume, createCandidate }: RegisterCandidateDependencies
+): Promise<RegisterCandidateResult> => {
+    let resume: UploadedResume;
+    try {
+        resume = await uploadResume(resumeFile);
+    } catch {
+        return { status: 'resume-upload-failed' };
+    }
+
+    try {
+        return { status: 'registered', candidateId: await createCandidate(candidate, resume) };
+    } catch {
+        return { status: 'candidate-creation-failed' };
+    }
+};
+```
+
+A mutation hook in `data/` passes the real API functions as dependencies, so the UI calls it like any other mutation. Tests pass fakes.
 
 ## Coding Standards
 
@@ -107,8 +355,8 @@ frontend/
 - **Component Naming**: Use PascalCase for React components (e.g., `CandidateCard`, `PositionDetails`, `RecruiterDashboard`)
 - **Variable Naming**: Use camelCase for variables and functions (e.g., `candidateId`, `handleSubmit`, `fetchPositions`)
 - **Constants Naming**: Use UPPER_SNAKE_CASE for constants (e.g., `MAX_CANDIDATES_PER_PAGE`, `API_BASE_URL`)
-- **Type/Interface Naming**: Use PascalCase for types and interfaces (e.g., `CandidateData`, `PositionProps`, `ICandidateService`)
-- **File Naming**: Use PascalCase for component files (e.g., `CandidateCard.tsx`, `PositionDetails.tsx`) and camelCase for utility files (e.g., `candidateService.js`, `apiUtils.ts`)
+- **Type/Interface Naming**: Use PascalCase for types and interfaces (e.g., `CandidateData`, `PositionProps`)
+- **File Naming**: Use PascalCase for component files (e.g., `CandidateCard.tsx`, `PositionDetails.tsx`) and camelCase for all other files (e.g., `position.ts`, `positionApi.ts`, `positionQueries.ts`)
 - **CSS Class Naming**: Use kebab-case for CSS classes (e.g., `candidate-card`, `position-details`)
 - **Hook Naming**: Use camelCase starting with "use" prefix (e.g., `useCandidate`, `usePositionData`, `useFormValidation`)
 
@@ -116,7 +364,7 @@ frontend/
 
 ```typescript
 // Good: All in English
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 
 type CandidateCardProps = {
     candidate: Candidate;
@@ -172,61 +420,25 @@ catch (error) {
 }
 ```
 
-**Service Layer Examples:**
+**API Function Examples:**
 
 ```typescript
-// Good: English naming in services
-export const candidateService = {
-    getAllCandidates: async () => {
-        try {
-            const response = await axios.get(`${API_BASE_URL}/candidates`);
-            return response.data;
-        } catch (error) {
-            console.error('Error fetching candidates:', error);
-            throw error;
-        }
-    }
-};
+// Good: English naming
+export const fetchCandidate = async (id: number): Promise<Candidate> => { /* ... */ };
 
 // Avoid: Non-English naming
-export const servicioCandidatos = {
-    obtenerTodosLosCandidatos: async () => {
-        try {
-            const respuesta = await axios.get(`${API_BASE_URL}/candidates`);
-            return respuesta.data;
-        } catch (error) {
-            console.error('Error al obtener candidatos:', error);
-            throw error;
-        }
-    }
-};
+export const obtenerCandidato = async (id: number): Promise<Candidato> => { /* ... */ };
 ```
 
 ### Component Conventions
 
 #### Functional Components
 - **Always use functional components** with hooks instead of class components
-- Use **TypeScript for new components** when possible
-- Keep **JavaScript for legacy components** until migration
-
-```typescript
-// Preferred - TypeScript functional component
-import React, { useState, useEffect } from 'react';
-
-type Position = {
-    id: number;
-    title: string;
-    status: 'Open' | 'Contratado' | 'Cerrado' | 'Borrador';
-};
-
-const Positions: React.FC = () => {
-    const [positions, setPositions] = useState<Position[]>([]);
-    // Component logic
-};
-```
+- Write **all new components in TypeScript**
+- Keep components **thin**: read data through hooks, call domain functions for rules, and dispatch events
 
 #### Component Props
-- **Define TypeScript interfaces** for component props when using TypeScript
+- **Define a TypeScript type** for component props
 - Use **destructuring** for props
 - Include **default values** where appropriate
 
@@ -244,82 +456,53 @@ const CandidateCard: React.FC<CandidateCardProps> = ({ candidate, index, onClick
 
 ### State Management
 
-#### Local State with Hooks
-- Use **useState** for component-level state
-- Use **useEffect** for side effects and data fetching
-- **Extract custom hooks** for reusable stateful logic
+Choose where state lives by what it represents:
 
-```javascript
-const [formData, setFormData] = useState({
-    title: '',
-    description: '',
-    status: 'Borrador'
-});
+| State | Where it lives |
+| --- | --- |
+| Data owned by the API | Query/mutation hooks in `data/` |
+| Form input, open/closed toggles and other UI state | `useState` in the component |
+| Filters, tabs and selections that should survive a reload or be shared by link | URL search params |
+| Client state shared across distant components | Feature store, only when the options above do not fit |
+| Values computable from other state | Not stored; derive them with a domain function |
 
-const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({
-        ...prev,
-        [name]: value
-    }));
-};
-```
+- **Do not copy** query results into `useState`, except to initialize an editable form.
+- **Do not fetch data in `useEffect`**. Reserve it for synchronizing with systems outside React.
+- **Extract custom hooks** for reusable stateful logic, and place them by what they do:
+
+| The hook | Where it goes |
+| --- | --- |
+| Reads or writes API data (e.g., `usePosition`) | `features/<feature>/data/` |
+| Only handles screen behavior (e.g., `useDisclosure`, which tracks whether a modal is open) | `features/<feature>/ui/`, next to the component that uses it |
+| Only handles screen behavior and several features use it | `shared/ui/` |
+
+If a hook contains a business rule, move the rule to a `domain/` function and call it from the hook.
 
 #### Loading and Error States
-- **Always handle loading states** for async operations
-- **Implement error handling** with user-friendly messages
-- **Use React Bootstrap Alert** components for feedback
+- **Always handle loading and error states** for async operations, using the state exposed by the hook
+- **Show user-friendly messages**; do not render raw error messages from the API
+- **Use React Bootstrap** `Spinner` and `Alert` components for feedback
 
-```javascript
-const [loading, setLoading] = useState(true);
-const [error, setError] = useState('');
-const [success, setSuccess] = useState('');
+```tsx
+// src/features/positions/ui/PositionPage.tsx
+import React from 'react';
+import { Alert, Spinner } from 'react-bootstrap';
+import { useParams } from 'react-router-dom';
+import { usePosition } from '../data/positionQueries';
+import { PositionTitleForm } from './PositionTitleForm';
 
-// In async function
-try {
-    setLoading(true);
-    const data = await apiCall();
-    setSuccess('Operation completed successfully');
-} catch (error) {
-    setError('Error message: ' + error.message);
-} finally {
-    setLoading(false);
-}
-```
+export const PositionPage: React.FC = () => {
+    const { id } = useParams();
+    const { data: position, isPending, isError } = usePosition(Number(id));
 
-### Service Layer Architecture
-
-#### API Services
-- **Centralize API calls** in service files
-- Use **axios** for HTTP requests
-- **Export service objects** with grouped methods
-- **Handle errors at service level** when appropriate
-
-```javascript
-import axios from 'axios';
-
-const API_BASE_URL = 'http://localhost:3010';
-
-export const positionService = {
-    getAllPositions: async () => {
-        try {
-            const response = await axios.get(`${API_BASE_URL}/positions`);
-            return response.data;
-        } catch (error) {
-            console.error('Error fetching positions:', error);
-            throw error;
-        }
-    },
-    
-    updatePosition: async (id, positionData) => {
-        try {
-            const response = await axios.put(`${API_BASE_URL}/positions/${id}`, positionData);
-            return response.data;
-        } catch (error) {
-            console.error('Error updating position:', error);
-            throw error;
-        }
+    if (isPending) {
+        return <Spinner animation="border" role="status" aria-label="Loading position" />;
     }
+    if (isError) {
+        return <Alert variant="danger">Unable to load the position. Please try again later.</Alert>;
+    }
+
+    return <PositionTitleForm key={position.id} position={position} />;
 };
 ```
 
@@ -336,27 +519,11 @@ import { Container, Row, Col, Card, Button, Form, Alert } from 'react-bootstrap'
 
 ### Form Handling
 - Use **controlled components** for form inputs
-- Implement **real-time validation** where appropriate
+- Implement **real-time validation** where appropriate, calling domain functions instead of writing rules in the component
 - **Disable submit buttons** during form submission
 - **Clear form state** after successful submission
 
-```javascript
-<Form onSubmit={handleSubmit}>
-    <Form.Group className="mb-3">
-        <Form.Label>Title *</Form.Label>
-        <Form.Control
-            type="text"
-            name="title"
-            value={formData.title}
-            onChange={handleInputChange}
-            required
-        />
-    </Form.Group>
-    <Button type="submit" disabled={saving}>
-        {saving ? 'Saving...' : 'Save'}
-    </Button>
-</Form>
-```
+See `PositionTitleForm` in [Complexity Ladder Examples](#complexity-ladder-examples) for a complete example.
 
 ### Navigation Patterns
 - Use **React Router** for all navigation
@@ -389,6 +556,63 @@ const navigate = useNavigate();
 ```
 
 ## Testing Standards
+
+### Testing by Layer
+
+| Layer | Test with | What to cover |
+| --- | --- | --- |
+| `domain/` | Jest, no mocks | Every rule and edge case |
+| `data/` | Jest, mocked `httpClient` | DTO mapping, unexpected API values, request payloads |
+| `use-cases/` | Jest, fake dependencies | Step order and each failure path |
+| `ui/` | React Testing Library, mocked `data/` hooks | What the user sees and can do in each state |
+| Workflows | Cypress | Critical user journeys end to end |
+
+```typescript
+// src/features/positions/domain/position.test.ts
+import { validatePositionChanges } from './position';
+
+describe('validatePositionChanges', () => {
+    it('should accept valid changes', () => {
+        expect(validatePositionChanges({ title: 'Backend Engineer', salaryMin: 30000, salaryMax: 45000 })).toEqual({});
+    });
+
+    it('should reject a maximum salary lower than the minimum', () => {
+        const errors = validatePositionChanges({ title: 'Backend Engineer', salaryMin: 45000, salaryMax: 30000 });
+
+        expect(errors).toEqual({ salaryMax: 'Maximum salary cannot be lower than minimum salary' });
+    });
+});
+```
+
+```typescript
+// src/features/positions/data/positionApi.test.ts
+import { httpClient } from '../../../shared/api/httpClient';
+import { fetchPosition } from './positionApi';
+
+jest.mock('../../../shared/api/httpClient', () => ({ httpClient: { get: jest.fn() } }));
+
+const mockedGet = httpClient.get as jest.Mock;
+
+describe('fetchPosition', () => {
+    it('should map the API status to the domain status', async () => {
+        mockedGet.mockResolvedValue({ data: { id: 1, title: 'Backend Engineer', status: 'Contratado' } });
+
+        await expect(fetchPosition(1)).resolves.toEqual({
+            id: 1,
+            title: 'Backend Engineer',
+            status: 'hired',
+            salaryMin: null,
+            salaryMax: null
+        });
+    });
+
+    it('should reject an unknown status', async () => {
+        mockedGet.mockResolvedValue({ data: { id: 1, title: 'Backend Engineer', status: 'Archived' } });
+
+        await expect(fetchPosition(1)).rejects.toThrow('Unknown position status: Archived');
+    });
+});
+```
 
 ### End-to-End Testing with Cypress
 - **Test user workflows** rather than implementation details
@@ -450,10 +674,33 @@ describe('Positions API - Update', () => {
 ```
 
 ### ESLint Configuration
-- Extend **React App** configuration
-- Include **Jest rules** for testing
-- **Automatic code formatting** and error detection
-- **Consistent code style** across the project
+- Extend the **React App** configuration, including its **Jest rules**
+- **Enforce the layer boundaries** with the rules below. They need no extra dependency: Create React App already includes `eslint-plugin-import`
+- Set this up when creating the frontend, as `frontend/.eslintrc.json`, and remove the `eslintConfig` block from `package.json`
+- Name files that contain API functions `*Api.ts`, because the rules identify them by that suffix
+
+```json
+{
+  "root": true,
+  "extends": ["react-app", "react-app/jest"],
+  "settings": { "import/resolver": { "node": { "extensions": [".ts", ".tsx", ".js", ".jsx"] } } },
+  "rules": {
+    "import/no-restricted-paths": ["error", { "zones": [
+      { "target": "./src/features/*/domain/**/*", "from": "./src/features/*/{data,use-cases,ui}/**/*", "message": "domain/ may only import domain code" },
+      { "target": "./src/features/*/domain/**/*", "from": "./src/{app,shared}/**/*", "message": "domain/ may only import domain code" },
+      { "target": "./src/features/*/use-cases/**/*", "from": "./src/features/*/{data,ui}/**/*", "message": "use-cases/ receive their dependencies as arguments" },
+      { "target": "./src/features/*/use-cases/**/*", "from": "./src/{app,shared}/**/*", "message": "use-cases/ may only import domain code" },
+      { "target": "./src/features/*/data/**/*", "from": "./src/features/*/ui/**/*", "message": "data/ must not import ui/" },
+      { "target": "./src/features/*/ui/**/*", "from": "./src/features/*/data/**/*Api.ts", "message": "ui/ must use hooks, not API functions" },
+      { "target": "./src/features/*/ui/**/*", "from": "./src/shared/api/**/*", "message": "ui/ must not use the HTTP client" }
+    ] }]
+  },
+  "overrides": [
+    { "files": ["src/features/*/domain/**", "src/features/*/use-cases/**"], "rules": { "no-restricted-imports": ["error", { "patterns": ["react", "react-*", "axios", "@tanstack/*"] }] } },
+    { "files": ["src/features/*/ui/**"], "rules": { "no-restricted-imports": ["error", { "patterns": ["axios"] }] } }
+  ]
+}
+```
 
 ### Environment Configuration
 - Use **environment variables** for API URLs
@@ -488,7 +735,7 @@ export default defineConfig({
 
 ### API Efficiency
 - **Implement proper error handling** for network requests
-- **Cache API responses** where appropriate
+- **Cache API responses** through the query hooks; set `staleTime` per query when data changes rarely
 - **Use loading states** to improve perceived performance
 - **Batch API calls** when possible
 
@@ -509,23 +756,28 @@ npm run cypress:run     # Run Cypress tests headlessly
 ```
 
 ### Code Quality
-- **ESLint validation** before commits
+- **ESLint validation** before commits, including the layer boundary rules
 - **TypeScript compilation** without errors
 - **All tests passing** before deployment
 - **Performance monitoring** with Web Vitals
 
 ## Migration Strategy
 
-### TypeScript Migration
-- **Gradual migration** from JavaScript to TypeScript
-- **New components in TypeScript** by default
-- **Maintain existing JavaScript** components until planned refactor
-- **Add types incrementally** to existing code
+### Migrating to the Feature Structure
 
-### Component Modernization
-- **Functional components** over class components
-- **Hooks** instead of lifecycle methods
-- **React Bootstrap** components for consistency
-- **Responsive design** principles throughout
+Migrate existing code in `src/components/` and `src/services/` one slice at a time, when a task touches it. Do not move unrelated code in the same change. For each slice:
+
+1. **Cover current behavior** with a test if it has none.
+2. **Extract the rules** from components into pure functions in `features/<feature>/domain/`, with unit tests.
+3. **Move the API calls** from the service file into `features/<feature>/data/`, mapping DTOs to domain types.
+4. **Replace fetching in `useEffect`** with query/mutation hooks.
+5. **Move the thinned component** to `features/<feature>/ui/` and convert it to TypeScript.
+6. **Delete the old service method or component** once nothing imports it.
+
+Do not add new files to `src/components/` or `src/services/`.
+
+### TypeScript Migration
+- **All new files in TypeScript**
+- **Maintain existing JavaScript** files until their slice is migrated
 
 This document serves as the foundation for maintaining code quality and consistency across the LTI frontend application. All team members should follow these practices to ensure a maintainable and scalable codebase.

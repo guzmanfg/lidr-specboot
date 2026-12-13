@@ -28,7 +28,8 @@ alwaysApply: true
 For detailed standards and guidelines specific to different areas of the project, refer to:
 
 - [Backend Standards](./backend-standards.md) - API development, database patterns, testing, security and backend best practices
-- [Frontend Standards](./frontend-standards.md) - React components, UI/UX guidelines, and frontend architecture
+- [Client Architecture](./client-architecture.md) - Layers, allowed imports, and complexity rules shared by all client applications
+- [Frontend Standards](./frontend-standards.md) - React web application: components, hooks, UI/UX guidelines, and testing
 - [Documentation Standards](./documentation-standards.md) - Technical documentation structure, formatting, and maintenance guidelines, including AI standards like this document
 
 ## 4. Project Skills
